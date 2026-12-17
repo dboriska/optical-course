@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Velocity Mismatch and the Traveling-Wave Modulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: electrode + light slices + output phase on top, z–t diagram and frequency response below, instrument column on the right */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+button.wide { width: 100%; font-size: 1.05rem; padding: 10px 14px; }
+input[type=range]:disabled { opacity: 0.4; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Velocity Mismatch and the Traveling-Wave Modulator</h1>
+    <p>Light needs a time <span class="law">τ = n_e L / c</span> to cross the electrode. If the bits change faster than that, one slice of light feels parts of two bits, and its phase is an average instead of a clean 0 or π. A traveling-wave electrode sends the voltage along with the light; when the microwave index n_m matches the optical index n_e, each slice rides one bit from start to end.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="Electrode">
+      <button id="mL" aria-pressed="true">Lumped electrode</button>
+      <button id="mT" aria-pressed="false">Traveling wave</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene">
+        <canvas id="dev" class="big" aria-label="The electrode with the drive bits, the slices of light in the waveguide with the phase each has picked up, and the phase at the exit against time"></canvas>
+        <div class="scene-bar">
+          <div class="legend"><span><i style="background:var(--warm)"></i>drive voltage on ("1")</span><span><i style="background:var(--ray)"></i>light slices, phase picked up</span><span><i style="background:var(--muted)"></i>target bits</span></div>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card scene"><canvas id="zt" class="small" aria-label="Space–time diagram: drive bits as stripes, light slices as straight world lines"></canvas></div>
+        <div class="card scene"><canvas id="fr" class="small" aria-label="Modulation efficiency against frequency"></canvas></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Controls</p>
+        <div class="ctl">
+          <label for="br">Bit rate B <output id="brOut"></output></label>
+          <input id="br" type="range" min="-0.3" max="2" step="0.005" value="0">
+        </div>
+        <div class="ctl" style="margin-top:8px">
+          <label for="len">Electrode length L <output id="lenOut"></output></label>
+          <input id="len" type="range" min="0.5" max="6" step="0.05" value="5">
+        </div>
+        <div class="ctl" style="margin-top:8px">
+          <label for="nm">Microwave index n_m <output id="nmOut"></output></label>
+          <input id="nm" type="range" min="1.6" max="4.5" step="0.01" value="4.2">
+          <span class="hint" id="nmHint"></span>
+        </div>
+        <div style="margin-top:12px">
+          <button id="bFollow" class="wide" aria-pressed="false">Follow one slice</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">Readouts</p>
+        <div class="status" id="status"></div>
+        <dl class="readouts">
+          <dt>Optical index n_e</dt><dd>2.14</dd>
+          <dt>Transit time τ = n_e L / c</dt><dd id="rTau"></dd>
+          <dt>Bit slot T_b = 1/B</dt><dd id="rTb"></dd>
+          <dt>Bits inside the electrode</dt><dd id="rN"></dd>
+          <div class="sep"></div>
+          <dt id="rDtL">Walk-off</dt><dd id="rDt"></dd>
+          <dt>Bandwidth (η &gt; 0.9)</dt><dd id="rBw"></dd>
+          <dt>Efficiency η at B/2</dt><dd id="rEta"></dd>
+          <dt>Eye opening</dt><dd id="rEye"></dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">LiNbO₃ modulator, optical index n_e = 2.14, NRZ drive with a fixed 32-bit pattern, normalized so that a "1" held over the whole electrode gives the full phase (π at V = V_π). Each slice of light picks up phase in proportion to the voltage it feels: lumped, V(t) is the same along the whole electrode; traveling wave, V(t − z n_m/c) moves along at c/n_m. The phase at the exit is the average of what the slice felt. Efficiency η = sinc(ω_m τ_eff / 2), τ_eff = n_e L/c (lumped) or |n_e − n_m| L/c (traveling wave), as on slides 32 and 35; bandwidth is where η falls to 0.9, f = 1/(4 τ_eff). Eye opening: the smallest "1" minus the largest "0" at the bit centers. Microwave loss, dispersion and the RC limit are left out.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+
+  // ---------- physics (times in ps, lengths in cm) ----------
+  const C = 0.03, NE = 2.14;                                     // c in cm/ps
+  const PAT = [1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0, 1];
+  function model(st) {
+    const tw = st.mode === 'tw', Tb = 1000 / st.B, tau = NE * st.L / C;
+    const tauEff = tw ? Math.abs(NE - st.nm) * st.L / C : tau;
+    const bit = t => { const k = Math.floor(t / Tb), u = t / Tb - k, b1 = PAT[((k % 32) + 32) % 32], b0 = PAT[(((k - 1) % 32) + 32) % 32], e = 0.12; return u < e ? b0 + (b1 - b0) * ease(u / e) : b1; };
+    const slope = tw ? (NE - st.nm) / C : NE / C;                 // seen(t0, z) = bit(t0 + z·slope)
+    const seen = (t0, z) => bit(t0 + z * slope);
+    const vAt = (t, z) => tw ? bit(t - z * st.nm / C) : bit(t);
+    const phase = (t0, zEnd = st.L, N = 48) => { let s = 0; for (let i = 0; i < N; i++) s += seen(t0, zEnd * (i + 0.5) / N); return s / N * zEnd / st.L; };
+    const delta = st.L * slope / 2;                               // centroid delay: phase(t0) ≈ bit(t0 + delta)
+    const eta = f => { const x = PI * f * tauEff; return x < 1e-9 ? 1 : Math.abs(Math.sin(x) / x); };   // f in THz (1/ps)
+    const bw = tauEff < 1e-6 ? Infinity : 1 / (4 * tauEff) * 1000;  // GHz
+    let lo1 = 1, hi0 = 0;
+    for (let k = 0; k < 32; k++) for (const o of [0.3, 0.5, 0.7]) { const ph = phase((k + o) * Tb - delta, st.L, 40); if (PAT[k]) lo1 = Math.min(lo1, ph); else hi0 = Math.max(hi0, ph); }
+    return { ...st, tw, Tb, tau, tauEff, bit, seen, vAt, phase, delta, eta, bw, etaB: eta(st.B / 2000), eye: Math.max(0, lo1 - hi0) };
+  }
+  // display time: ps of simulated time per second of animation
+  const rate = m => Math.max(m.tau / 3.2, m.Tb / 0.9);
+
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  const fmtT = ps => ps >= 1000 ? `${fmt(ps / 1000, 2)} ns` : ps >= 100 ? `${fmt(ps, 0)} ps` : `${fmt(ps, 1)} ps`;
+  const fmtF = g => !isFinite(g) ? '∞' : g >= 100 ? `${fmt(g, 0)} GHz` : g >= 1 ? `${fmt(g, 1)} GHz` : `${fmt(g * 1000, 0)} MHz`;
+  const fmtB = b => b >= 10 ? `${fmt(b, 0)} Gb/s` : `${fmt(b, 1)} Gb/s`;
+  const pct = p => `${fmt(p * 100, 0)} %`;
+  function mix(a, b, u) { const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)); const A = h(a), B = h(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * u)).join(',')})`; }
+  const hex = c => c.startsWith('#') && c.length === 7 ? c : '#888888';
+
+  // slices currently in the electrode: entry times t0 in (t − τ, t]
+  function sliceStep(m) { return Math.max(m.tau / 60, Math.min(m.Tb / 4, m.tau / 8)); }
+
+  // ---------- device + output trace ----------
+  function drawDev(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(15, Math.min(22, W / 44));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const x0 = fs * 5.2, x1 = W - fs * 1.4, zx = z => x0 + (x1 - x0) * z / m.L;
+    const yE0 = H * 0.07, yE1 = H * 0.15, yBar0 = H * 0.42, barH = H * 0.2, yW = H * 0.45;
+    const on = hex(pal.warm), off = hex(pal.clad);
+    // electrode, coloured by the local voltage
+    const NC = 220;
+    for (let i = 0; i < NC; i++) { const z = m.L * (i + 0.5) / NC; ctx.fillStyle = mix(off, on, m.vAt(t, z)); ctx.fillRect(x0 + (x1 - x0) * i / NC, yE0, (x1 - x0) / NC + 1, yE1 - yE0); }
+    ctx.strokeStyle = pal.muted; ctx.lineWidth = 1; ctx.strokeRect(x0, yE0, x1 - x0, yE1 - yE0);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.88}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText('drive V', x0 - fs * 0.5, (yE0 + yE1) / 2);
+    label(ctx, m.tw ? `drive travels → at c/n_m (n_m = ${fmt(m.nm, 2)})` : 'lumped: the whole electrode switches at once', x0 + fs * 0.4, yE1 + fs * 0.25, 'left', 'top', pal.muted, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    // waveguide
+    ctx.fillStyle = pal.core; ctx.fillRect(fs * 0.6, yW - fs * 0.35, W - fs * 1.2, fs * 0.7);
+    ctx.fillStyle = pal.ink; ctx.textAlign = 'right'; ctx.font = `700 ${fs * 0.88}px ${getFont()}`; ctx.fillText('phase', x0 - fs * 0.5, yBar0 - barH * 0.55);
+    // baseline and full-phase line
+    ctx.strokeStyle = pal.line; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x0, yBar0 - barH); ctx.lineTo(x1, yBar0 - barH); ctx.stroke(); ctx.setLineDash([]);
+    label(ctx, 'π', x0 - fs * 0.4, yBar0 - barH, 'right', 'middle', pal.muted, `700 ${fs * 0.85}px ${monoFont()}`, pal, false);
+    // slices
+    const step = sliceStep(m), k1 = Math.floor(t / step), k0 = Math.ceil((t - m.tau) / step);
+    const bwid = Math.max(2, (x1 - x0) * step / m.tau * 0.55);
+    for (let k = k0; k <= k1; k++) {
+      const t0 = k * step, z = (t - t0) * C / NE; if (z < 0 || z > m.L) continue;
+      const ph = m.phase(t0, z, 24), x = zx(z), tgt = m.bit(t0 + m.delta);
+      ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.85; ctx.fillRect(x - bwid / 2, yBar0 - barH * ph, bwid, barH * ph); ctx.globalAlpha = 1;
+      ctx.fillStyle = pal.ray; ctx.beginPath(); ctx.arc(x, yW, fs * 0.22, 0, 2 * PI); ctx.fill();
+    }
+    // followed slice
+    if (m.follow != null) {
+      const t0 = m.follow, z = Math.min(m.L, (t - t0) * C / NE);
+      if (z >= 0) {
+        ctx.strokeStyle = pal.ink; ctx.lineWidth = 2.6; ctx.beginPath();
+        for (let i = 0; i <= 80; i++) { const zz = z * i / 80, px = zx(zz), py = yBar0 - barH * m.phase(t0, zz, 32); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+        ctx.stroke();
+        const ph = m.phase(t0, z, 48);
+        ctx.fillStyle = pal.bg; ctx.strokeStyle = pal.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(zx(z), yW, fs * 0.5, 0, 2 * PI); ctx.fill(); ctx.stroke();
+        label(ctx, `followed slice: ${fmt(ph, 2)}π${z >= m.L ? (ph > 0.9 || ph < 0.1 * z / m.L ? ' (clean)' : ' (mixed bits)') : ''}`, Math.min(x1 - fs * 10, Math.max(x0 + fs * 9, zx(z))), yW + fs * 1.25, 'center', 'top', pal.ink, `700 ${fs * 0.9}px ${getFont()}`, pal);
+      }
+    }
+    // z axis
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.82}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('z = 0', x0, yW + fs * 0.6); ctx.fillText(`z = L = ${fmt(m.L, 1)} cm`, x1 - fs * 3.6, yW + fs * 0.6);
+    label(ctx, 'light in →', fs * 0.7, yW - fs * 0.6, 'left', 'bottom', pal.ray, `700 ${fs * 0.85}px ${getFont()}`, pal, false);
+    // output trace: phase at the exit
+    const oy0 = H * 0.62, oy1 = H - fs * 1.8, Tw = Math.max(8 * m.Tb, 2.2 * m.tau);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(x0, oy0, x1 - x0, oy1 - oy0);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.88}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText('phase', x0 - fs * 0.5, (oy0 + oy1) / 2 - fs * 0.6); ctx.fillText('at exit', x0 - fs * 0.5, (oy0 + oy1) / 2 + fs * 0.6);
+    const yP = p => oy1 - (oy1 - oy0) * (0.08 + 0.84 * p);
+    const tr = (fn, col, lw, dash) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath(); for (let i = 0; i <= 260; i++) { const te = t - Tw + Tw * i / 260, v = fn(te - m.tau); const px = x0 + (x1 - x0) * i / 260; i ? ctx.lineTo(px, yP(v)) : ctx.moveTo(px, yP(v)); } ctx.stroke(); ctx.setLineDash([]); };
+    tr(t0 => m.bit(t0 + m.delta), pal.muted, 2, [6, 5]);
+    tr(t0 => m.phase(t0, m.L, 40), pal.ray, 3);
+    label(ctx, 'π', x0 - fs * 0.4, yP(1), 'right', 'middle', pal.muted, `700 ${fs * 0.85}px ${monoFont()}`, pal, false);
+    label(ctx, '0', x0 - fs * 0.4, yP(0), 'right', 'middle', pal.muted, `700 ${fs * 0.85}px ${monoFont()}`, pal, false);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.82}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(`time → (window ${fmtT(Tw)})`, (x0 + x1) / 2, oy1 + fs * 0.3);
+    label(ctx, `eye opening ${pct(m.eye)}`, x1 - fs * 0.3, oy0 + fs * 0.3, 'right', 'top', m.eye > 0.8 ? pal.ok : m.eye > 0.3 ? pal.warm : pal.ray, `700 ${fs}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+
+  // ---------- z–t diagram ----------
+  function drawZT(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const B = { x0: fs * 4.2, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Space–time: bits and light', fs * 0.8, fs * 0.6);
+    const Tw = Math.max(2.4 * m.tau, 5 * m.Tb), tA = t - Tw;
+    const sx = z => B.x0 + (B.x1 - B.x0) * z / m.L, sy = tt => B.y1 - (B.y1 - B.y0) * (tt - tA) / Tw;
+    const on = hex(pal.warm), off = hex(pal.bg);
+    // "1" bits as parallelograms: lumped t ∈ [kT, (k+1)T]; traveling wave t − z n_m/c ∈ [kT, (k+1)T]
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    const sh = m.tw ? m.L * m.nm / C : 0;
+    ctx.fillStyle = mix(off, on, 0.75);
+    for (let k = Math.floor((tA - sh) / m.Tb) - 1; k * m.Tb <= t + m.Tb; k++) {
+      if (!PAT[((k % 32) + 32) % 32]) continue;
+      const a = k * m.Tb, b = (k + 1) * m.Tb;
+      ctx.beginPath(); ctx.moveTo(sx(0), sy(a)); ctx.lineTo(sx(m.L), sy(a + sh)); ctx.lineTo(sx(m.L), sy(b + sh)); ctx.lineTo(sx(0), sy(b)); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
+    // world lines of the light
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    const st = Tw / 9;
+    for (let k = Math.floor((tA - m.tau) / st); k * st <= t; k++) { const t0 = k * st; ctx.strokeStyle = pal.ray; ctx.globalAlpha = 0.9; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(sx(0), sy(t0)); ctx.lineTo(sx(m.L), sy(t0 + m.tau)); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    if (m.follow != null) { ctx.strokeStyle = pal.ink; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx(0), sy(m.follow)); ctx.lineTo(sx(m.L), sy(m.follow + m.tau)); ctx.stroke(); }
+    ctx.restore();
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.85}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('0', sx(0), B.y1 + fs * 0.3); ctx.fillText(`${fmt(m.L, 1)}`, sx(m.L), B.y1 + fs * 0.3);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.92}px ${getFont()}`; ctx.fillText('position z along the electrode (cm)', (B.x0 + B.x1) / 2, B.y1 + fs * 0.3);
+    ctx.save(); ctx.translate(fs * 0.9, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(`time ↑ (${fmtT(Tw)} shown)`, 0, 0); ctx.restore();
+    const msg = !m.tw ? 'stripes flat: every z switches together' : m.tauEff < 0.3 * m.Tb ? 'stripes run with the light: matched' : 'stripes cross the light lines: walk-off';
+    label(ctx, msg, (B.x0 + B.x1) / 2, B.y0 + fs * 0.4, 'center', 'top', pal.ink, `700 ${fs * 0.88}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+
+  // ---------- frequency response ----------
+  function drawFR(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Modulation efficiency η', fs * 0.8, fs * 0.6);
+    const lx0 = -1, lx1 = Math.log10(300);
+    const sx = g => B.x0 + (B.x1 - B.x0) * (Math.log10(g) - lx0) / (lx1 - lx0), sy = v => B.y1 - (B.y1 - B.y0) * v;
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.85}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const g of [0.1, 1, 10, 100]) { ctx.beginPath(); ctx.moveTo(sx(g), B.y0); ctx.lineTo(sx(g), B.y1); ctx.stroke(); ctx.fillText(g < 1 ? '0.1' : String(g), sx(g), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const v of [0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(B.x0, sy(v)); ctx.lineTo(B.x1, sy(v)); ctx.stroke(); ctx.fillText(v.toFixed(1), B.x0 - fs * 0.3, sy(v)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.92}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('modulation frequency f (GHz)', (B.x0 + B.x1) / 2, H - fs * 0.2);
+    ctx.strokeStyle = pal.muted; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(B.x0, sy(0.9)); ctx.lineTo(B.x1, sy(0.9)); ctx.stroke(); ctx.setLineDash([]);
+    label(ctx, '0.9', B.x0 + fs * 0.3, sy(0.9) - fs * 0.15, 'left', 'bottom', pal.muted, `${fs * 0.8}px ${monoFont()}`, pal, false);
+    const curve = (te, col, lw, a) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.globalAlpha = a; ctx.beginPath(); for (let i = 0; i <= 1500; i++) { const lg = lx0 + (lx1 - lx0) * i / 1500, g = 10 ** lg, x = PI * g / 1000 * te, v = x < 1e-9 ? 1 : Math.abs(Math.sin(x) / x); i ? ctx.lineTo(sx(g), sy(v)) : ctx.moveTo(sx(g), sy(v)); } ctx.stroke(); ctx.globalAlpha = 1; };
+    const tauL = m.tau, tauT = Math.abs(NE - m.nm) * m.L / C;
+    curve(tauL, pal.muted, m.tw ? 1.8 : 3, m.tw ? 0.6 : 1);
+    curve(tauT, pal.accent, m.tw ? 3 : 1.8, m.tw ? 1 : 0.45);
+    const half = te => te < 1e-6 ? Infinity : 1.895 / (PI * te) * 1000;   // η = 0.5
+    const hL = half(tauL); if (hL < 200) label(ctx, 'lumped', sx(hL) + fs * 0.4, sy(0.82), 'left', 'middle', pal.muted, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    const hT = half(tauT); if (m.tw && hT < 60) label(ctx, 'traveling wave', sx(hT) + fs * 0.4, sy(0.6), 'left', 'middle', pal.accent, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    const gB = m.B / 2;
+    ctx.strokeStyle = pal.ink; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(sx(gB), B.y0); ctx.lineTo(sx(gB), B.y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = m.tw ? pal.accent : pal.muted; ctx.beginPath(); ctx.arc(sx(gB), sy(m.etaB), fs * 0.42, 0, 2 * PI); ctx.fill();
+    label(ctx, `η(B/2) = ${fmt(m.etaB, 2)}`, W - fs * 0.8, fs * 0.6, 'right', 'top', m.tw ? pal.accent : pal.ink, `700 ${fs}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation mode ----------
+  const DEMO_DURATION = 68;
+  const CAPTIONS = [
+    [0, 8, 'Slow bits: the light crosses in time', 'At 1 Gb/s a bit lasts 1 ns, and light crosses the 5 cm electrode in 360 ps. Each slice feels one bit, and the phase at the exit is clean.'],
+    [8, 20, 'Faster bits smear the phase', 'At 10 Gb/s about four bits fit inside the transit time. Each slice averages several bits, and the eye closes.'],
+    [20, 30, 'Follow one slice', 'The black line is the phase one slice picks up along the electrode. It climbs under a "1", stops under a "0", and ends somewhere in between.'],
+    [30, 39, 'Traveling wave, not matched', 'Now the voltage moves along the electrode, but in LiNbO₃ the microwave is slower (n_m ≈ 4.2 against n_e ≈ 2.14). The light slips through the bits.'],
+    [39, 51, 'Match the velocities', 'Lowering n_m toward n_e tilts the stripes until they run parallel to the light. Each slice now rides one bit from start to end.'],
+    [51, 60, 'Matched: fast and long', 'With n_m within 0.1 of n_e, 40 Gb/s works on the same 5 cm electrode. Long electrodes keep V_π low without the transit-time limit.'],
+    [60, 68, 'Bandwidth set by the mismatch', 'Lumped: f = c/(4 n_e L). Traveling wave: n_e is replaced by |n_e − n_m|, so the bandwidth grows as the indices approach each other.'],
+  ];
+  function demoState(t) {
+    const st = { mode: 'lumped', B: 1, L: 5, nm: 4.2, follow: null };
+    if (t < 8) st.B = 1;
+    else if (t < 20) st.B = 10 ** (1 * ease((t - 9) / 6));
+    else if (t < 30) { st.B = 10; }
+    else if (t < 39) { st.mode = 'tw'; st.B = 10; }
+    else if (t < 51) { st.mode = 'tw'; st.B = 10; st.nm = 4.2 - (4.2 - NE) * ease((t - 40) / 8); }
+    else if (t < 60) { st.mode = 'tw'; st.nm = NE + 0.1; st.B = 10 * 4 ** ease((t - 52) / 4); }
+    else { st.mode = 'tw'; st.nm = NE + 0.1; st.B = 40; }
+    return st;
+  }
+  // demo time → simulated time: integrate the display rate so the motion stays smooth
+  const DT = 1 / 30;
+  let demoCache = null;
+  function simTimeAt(t) {
+    if (!demoCache) { demoCache = [0]; for (let i = 1; i <= Math.ceil(DEMO_DURATION / DT) + 2; i++) demoCache.push(demoCache[i - 1] + DT * rate(model(demoState((i - 0.5) * DT)))); }
+    const i = Math.min(demoCache.length - 2, Math.floor(t / DT)), u = t / DT - i; return demoCache[i] + (demoCache[i + 1] - demoCache[i]) * u;
+  }
+  function demoFollow(t, ts, m) {
+    if (t < 20 || t >= 30) return null;
+    // a slice that enters at 21 s and is followed until 30 s, then repeated
+    const ent = simTimeAt(21.0), step = sliceStep(m), t0 = Math.round(ent / step) * step;
+    return ts - t0 > m.tau * 1.0 + rate(m) * 3.2 ? null : t0;
+  }
+  function drawDemo(ctx, W, H, t) {
+    const pal = LIGHT;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const st = demoState(t), m0 = model(st), ts = simTimeAt(t);
+    st.follow = demoFollow(t, ts, m0); const m = model(st);
+    const sw = Math.round(W * 0.64), sh = Math.round(H * 0.56), pad = W * 0.02;
+    drawDev(ctx, 0, 0, sw, sh, m, ts, { fontSize: W / 68 });
+    const bw = (sw - pad) / 2;
+    drawZT(ctx, 0, sh + pad * 0.3, bw, H - sh - pad * 0.6, m, ts, { fontSize: W / 82 });
+    drawFR(ctx, bw + pad, sh + pad * 0.3, bw, H - sh - pad * 0.6, m, ts, { fontSize: W / 82 });
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, sh); ctx.lineTo(sw, sh); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 1.6, pw = W - px - pad * 1.6;
+    const rows = [['Electrode', m.tw ? 'traveling wave' : 'lumped'], ['Bit rate B', fmtB(st.B)], ['Transit τ / bit slot', `${fmtT(m.tau)} / ${fmtT(m.Tb)}`], ['Microwave index n_m', m.tw ? fmt(st.nm, 2) : '—'], ['Bandwidth (η > 0.9)', fmtF(m.bw)], ['Eye opening', pct(m.eye)]];
+    const cap = CAPTIONS.find(cc => t >= cc[0] && t < cc[1]) || CAPTIONS[CAPTIONS.length - 1];
+    demoPanel(ctx, W, H, px, pw, 'Velocity mismatch', ['η = sinc[ω τ (1 − n_m/n_e) / 2]', 'τ = n_e L / c'], rows, null, cap, 'LiNbO₃, n_e = 2.14, L = 5 cm, NRZ drive. Microwave loss and RC limits left out.', pal);
+  }
+
+  // ---------- app wiring ----------
+  const dc = $('dev'), zc = $('zt'), fc = $('fr');
+  const state = { mode: 'lumped', B: 1, L: 5, nm: 4.2, follow: null };
+  let cur = model(state), simT = 0, last = performance.now(), following = false;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function syncUI() {
+    const m = cur = model(state);
+    $('br').value = Math.log10(state.B); $('len').value = state.L; $('nm').value = state.nm;
+    $('brOut').textContent = fmtB(state.B); $('lenOut').textContent = `${fmt(state.L, 2)} cm`; $('nmOut').textContent = fmt(state.nm, 2);
+    $('nm').disabled = !m.tw; $('nmHint').textContent = m.tw ? `optical index n_e = 2.14; mismatch |n_e − n_m| = ${fmt(Math.abs(NE - state.nm), 2)}` : 'used only with the traveling-wave electrode';
+    $('bFollow').setAttribute('aria-pressed', String(following));
+    const s = $('status');
+    if (m.eye > 0.8) { s.className = 'status ok'; s.innerHTML = `Clean bits<small>Each slice of light feels one bit.</small>`; }
+    else if (m.eye > 0.3) { s.className = 'status hot'; s.innerHTML = `Bits smear<small>Slices average parts of neighbouring bits.</small>`; }
+    else { s.className = 'status bad'; s.innerHTML = `Eye closed<small>${m.tw ? 'The light slips across several bits: match n_m to n_e.' : 'Too many bits fit inside the transit time.'}</small>`; }
+    const dtl = m.tw ? 'Walk-off Δτ = |n_e − n_m| L / c' : 'Light averages over τ';
+    $('rTau').textContent = fmtT(m.tau); $('rTb').textContent = fmtT(m.Tb); $('rN').textContent = fmt(m.tau / m.Tb, 1);
+    $('rDtL').textContent = dtl; $('rDt').textContent = fmtT(m.tauEff); $('rBw').textContent = fmtF(m.bw); $('rEta').textContent = fmt(m.etaB, 2); $('rEye').textContent = pct(m.eye);
+    setTiles([['Bit slot T_b', fmtT(m.Tb)], [m.tw ? 'Walk-off Δτ' : 'Transit time τ', fmtT(m.tauEff), 'warm'], ['Bandwidth (η > 0.9)', fmtF(m.bw), 'ray'], ['Eye opening', pct(m.eye), m.eye > 0.8 ? 'ok' : 'ray']]);
+  }
+  function draw(t) {
+    let { w, h, dpr } = sizeCanvas(dc), ctx = dc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDev(ctx, 0, 0, w, h, cur, t);
+    ({ w, h, dpr } = sizeCanvas(zc)); ctx = zc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawZT(ctx, 0, 0, w, h, cur, t);
+    ({ w, h, dpr } = sizeCanvas(fc)); ctx = fc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawFR(ctx, 0, 0, w, h, cur, t);
+  }
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (DEMO) { simT += dt; const { w, h, dpr } = sizeCanvas(dc); const ctx = dc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, simT % DEMO_DURATION); }
+    else {
+      if (!reduced) simT += dt * rate(cur);
+      if (following) {
+        // pick the slice entering now; keep it until it has left the electrode for a while
+        const step = sliceStep(cur);
+        if (state.follow == null || simT - state.follow > cur.tau + rate(cur) * 2.5) { state.follow = Math.ceil(simT / step) * step; cur = model(state); }
+      } else if (state.follow != null) { state.follow = null; cur = model(state); }
+      draw(simT);
+    }
+    requestAnimationFrame(frame);
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); if (reduced) draw(simT); }); } };
+  $('br').addEventListener('input', e => { state.B = 10 ** +e.target.value; later(); });
+  $('len').addEventListener('input', e => { state.L = +e.target.value; later(); });
+  $('nm').addEventListener('input', e => { state.nm = +e.target.value; later(); });
+  const seg = (ids, key, vals) => ids.forEach((id, i) => $(id).addEventListener('click', () => { state[key] = vals[i]; ids.forEach((j, k) => $(j).setAttribute('aria-pressed', String(k === i))); later(); }));
+  seg(['mL', 'mT'], 'mode', ['lumped', 'tw']);
+  $('bFollow').addEventListener('click', () => { following = !following; state.follow = null; later(); });
+
+  window.twDemo = { duration: DEMO_DURATION, draw(t) { const { w, h, dpr } = sizeCanvas(dc); const ctx = dc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, t); }, model, demoState, state, syncUI, drawStatic(t) { cur = model(state); draw(t); }, setFollowing(v) { following = v; } };
+
+  syncUI();
+  if (reduced) draw(300);
+  if (!window.__noLoop) requestAnimationFrame(frame);
+})();
+</script>
+
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

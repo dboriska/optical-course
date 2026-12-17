@@ -11,9 +11,9 @@ Each lab is a single HTML page that runs in any browser, on a laptop or a phone,
 | Page | What it is |
 |---|---|
 | `index.html` | Home page: one square tile per lecture |
-| `lecture-02.html` … `lecture-06.html` | One page per lecture, listing its labs with a short description |
+| `lecture-02.html` … `lecture-09.html` | One page per lecture, listing its labs with a short description |
 | `*.html` in the root | The labs themselves. The home page and lecture pages link to these. |
-| `lecture02/` … `lecture06/` | A copy of each lecture's labs, plus a `movies/` folder with the animations for slides |
+| `lecture02/` … `lecture09/` | A copy of each lecture's labs, plus a `movies/` folder with the animations for slides |
 
 The labs in the root and in the lecture folders are identical copies. Both work on their own.
 
@@ -67,7 +67,13 @@ The labs in the root and in the lecture folders are identical copies. Both work 
 | [Bragg Mirror Lab](bragg-mirror-lab.html): grating and VCSEL mirror reflectivity, DBR mode selection | `bragg-mirror.mp4` |
 | [L–I Curve Lab](li-curve-lab.html): rate equations in steady state, threshold, efficiencies, temperature | `li-curve.mp4` |
 | [Direct Modulation Lab](direct-modulation-lab.html): relaxation oscillations, modulation response, eye diagram, chirp | `direct-mod.mp4` |
+
+### Lecture 09 · Optical Modulators
+| Lab | Movie |
+|---|---|
 | [Mach–Zehnder Modulator Lab](mach-zehnder-modulator.html): V_π, quadrature bias, harmonics, second port, push-pull | `mzm.mp4` |
+| [Mach–Zehnder: Free Space and On Chip](mach-zehnder-free-space-and-chip.html): free-space interferometer with reflection phases, Y-junction and 2×2 coupler on a chip, where the energy goes when an output is dark | `mzm-free-chip.mp4` |
+| [Velocity Mismatch and the Traveling-Wave Modulator](traveling-wave-modulator.html): lumped vs traveling-wave electrode, space–time diagram, phase at the exit, modulation efficiency and bandwidth | `traveling-wave.mp4` |
 
 ## About the labs
 

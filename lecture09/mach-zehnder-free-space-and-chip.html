@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Mach–Zehnder: Free Space and On Chip</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: big tab switch, the interferometer on top, exit powers and phasors / energy ledger below, instrument column on the right */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+.explain p { margin: 0 0 8px; font-size: 1.02rem; }
+.explain p:last-child { margin-bottom: 0; }
+button.wide { width: 100%; font-size: 1.05rem; padding: 10px 14px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Mach–Zehnder: Free Space and On Chip</h1>
+    <p>The same interferometer built two ways: beam splitters and mirrors on an optical table, or waveguides on a lithium niobate chip. A voltage on one arm adds a phase Δφ, and the two arms recombine: <span class="law">P_exit1 = P_in cos²(Δφ/2)</span>, <span class="law">P_exit2 = P_in sin²(Δφ/2)</span>. Press <b>Where does the energy go?</b> to follow the light when an output goes dark.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="Implementation">
+      <button id="tFree" aria-pressed="true">Free space</button>
+      <button id="tChip" aria-pressed="false">On chip</button>
+    </div>
+    <div class="seg" role="group" aria-label="Combiner on the chip" id="cxGroup">
+      <button id="cY" aria-pressed="true">Y-junction</button>
+      <button id="cX" aria-pressed="false">2×2 coupler</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene">
+        <canvas id="dev" class="big" aria-label="The interferometer, with the light drawn as waves along each path"></canvas>
+        <div class="scene-bar">
+          <div class="legend"><span><i style="background:var(--accent)"></i>arm A (with the voltage)</span><span><i style="background:var(--warm)"></i>arm B</span><span><i style="background:var(--ray)"></i>exit 1</span><span><i style="background:var(--ok)"></i>exit 2</span></div>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card scene"><canvas id="cur" class="small" aria-label="Power at the two exits against the phase difference"></canvas></div>
+        <div class="card scene"><canvas id="aux" class="small" aria-label="Arm phasors, or the energy ledger when the energy view is on"></canvas></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Controls</p>
+        <div class="ctl">
+          <label for="dp">Phase difference Δφ <output id="dpOut"></output></label>
+          <input id="dp" type="range" min="0" max="2" step="0.005" value="0">
+          <span class="hint" id="dpHint"></span>
+        </div>
+        <div style="display:grid; gap:8px; margin-top:12px">
+          <button id="bEnergy" class="wide" aria-pressed="false">Where does the energy go?</button>
+          <button id="bPi" class="wide" aria-pressed="false">Count the π shifts</button>
+        </div>
+      </div>
+
+      <div class="card explain" id="explain" hidden>
+        <p class="section-title">Where the energy goes</p>
+        <div id="explainText"></div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">Readouts</p>
+        <div class="status" id="status"></div>
+        <dl class="readouts">
+          <dt>Half-wave voltage V_π</dt><dd id="rVpi"></dd>
+          <dt>Voltage for this Δφ</dt><dd id="rV"></dd>
+          <div class="sep"></div>
+          <dt id="rE1L">Exit 1</dt><dd id="rE1"></dd>
+          <dt id="rE2L">Exit 2</dt><dd id="rE2"></dd>
+          <dt>Total</dt><dd id="rTot"></dd>
+          <div class="sep"></div>
+          <dt>Electrode gap d</dt><dd id="rD"></dd>
+          <dt>Electrode length L</dt><dd id="rL"></dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Ideal, lossless interferometer with 50/50 splitters; only arm A is driven. V_π = λd / (n_e³ r₃₃ L Γ) with λ = 1.55 µm, n_e = 2.14, r₃₃ = 30.8 pm/V. Free space: transverse LiNbO₃ crystal, d = 1 mm, L = 2 cm, Γ = 1. Chip: d = 10 µm, L = 3 cm, overlap Γ = 0.5. Free-space reflection phases as on slide 29: mirror π, splitter from the air (coated) side π, from the glass side 0. On the chip the in-step (symmetric) part of the two arms feeds the guided output; the out-of-step (antisymmetric) part is not guided by a single-mode Y-junction output and radiates into the substrate, while a 2×2 coupler sends it to the second port. The radiation is drawn schematically. Monitor photodiode: 10 mW in the chip, responsivity 1 A/W.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+
+  // ---------- physics ----------
+  const vpiOf = (d, L, G) => 1.55e-6 * d / (2.14 ** 3 * 30.8e-12 * L * G);
+  const CFG = {
+    free: { Vpi: vpiOf(1e-3, 0.02, 1), d: '1 mm', L: '2 cm' },
+    chip: { Vpi: vpiOf(10e-6, 0.03, 0.5), d: '10 µm', L: '3 cm' },
+  };
+  const P_CHIP_MW = 10;
+  function names(st) {
+    if (st.tab === 'free') return ['Detector 2', 'Detector 1'];
+    return st.cx ? ['Port 1 (to fiber)', 'Port 2 (monitor PD)'] : ['Guided output', 'Radiated into chip'];
+  }
+  function model(st) {
+    const dphi = st.dphi, c = CFG[st.tab];
+    return { ...st, Vpi: c.Vpi, V: c.Vpi * dphi / PI, p1: Math.cos(dphi / 2) ** 2, p2: Math.sin(dphi / 2) ** 2, names: names(st), cfg: c };
+  }
+  // complex helpers
+  const cadd = (a, b) => [a[0] + b[0], a[1] + b[1]], cexp = th => [Math.cos(th), Math.sin(th)], cabs = a => Math.hypot(a[0], a[1]), carg = a => Math.atan2(a[1], a[0]);
+  const cscale = (a, s) => [a[0] * s, a[1] * s];
+
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  const fmtPh = r => { const f = r / PI; return Math.abs(f) < 0.005 ? '0' : Math.abs(f - 1) < 0.005 ? 'π' : `${fmt(f, 2)}π`; };
+  const fmtV = v => v >= 100 ? `${fmt(v, 0)} V` : v >= 10 ? `${fmt(v, 1)} V` : `${fmt(v, 2)} V`;
+  const pct = p => `${fmt(p * 100, 0)} %`;
+
+  // a straight or curved path: f(u) → [x, y]; wave drawn as a sinusoid across the path
+  function pathLen(f) { let L = 0, [px, py] = f(0); for (let i = 1; i <= 40; i++) { const [x, y] = f(i / 40); L += Math.hypot(x - px, y - py); px = x; py = y; } return L; }
+  function wave(ctx, f, s0, len, amp, th, col, lw, t, k0, alpha = 1, decay = null) {
+    if (amp < 0.25) return;
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.globalAlpha = alpha; ctx.beginPath();
+    const N = Math.max(60, Math.round(len / 2));
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, [x, y] = f(u), [xn, yn] = f(Math.min(1, u + 1e-3)), [xp, yp] = f(Math.max(0, u - 1e-3));
+      const tx = xn - xp, ty = yn - yp, tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+      const s = s0 + len * u, A = amp * (decay ? decay(u) : 1), off = A * Math.sin(k0 * s - 2 * PI * 1.1 * t + th(u));
+      const X2 = x + nx * off, Y2 = y + ny * off; i ? ctx.lineTo(X2, Y2) : ctx.moveTo(X2, Y2);
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  const line = (x0, y0, x1, y1) => u => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u];
+  function glow(ctx, f, w, col, a) { if (a < 0.01) return; ctx.strokeStyle = col; ctx.globalAlpha = a; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i <= 30; i++) { const [x, y] = f(i / 30); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.globalAlpha = 1; }
+  function badge(ctx, x, y, txt, col, fs, pal) {
+    ctx.save(); ctx.font = `700 ${fs}px ${monoFont()}`; const w = Math.max(fs * 1.5, ctx.measureText(txt).width + fs * 0.7), h = fs * 1.45;
+    ctx.fillStyle = pal.bg; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x, y + fs * 0.04); ctx.restore();
+  }
+
+  // ---------- free-space interferometer ----------
+  function drawFree(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(15, Math.min(22, W / 44));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const xl0 = W * 0.025, xl1 = W * 0.12, xL = W * 0.24, xR = W * 0.6, xD1 = W * 0.755, yT = H * 0.4, yB = H * 0.82, yD2 = H * 0.11;
+    const xc0 = xL + 0.27 * (xR - xL), xc1 = xL + 0.73 * (xR - xL);
+    const dp = m.dphi, k0 = 2 * PI / (fs * 2.3), r = Math.SQRT1_2;
+    const Lin = xL - xl1, Lv = yB - yT, Lh = xR - xL, sB = Lin + Lv + Lh;
+    const cu = x => Math.min(1, Math.max(0, (x - xc0) / (xc1 - xc0)));
+    // output fields: [D1, D2] components from arm A and arm B
+    const thA1 = 2 * PI + dp, thB1 = PI, thA2 = 3 * PI + dp, thB2 = PI;
+    const E1 = cadd(cscale(cexp(thA1), 0.5), cscale(cexp(thB1), 0.5)), E2 = cadd(cscale(cexp(thA2), 0.5), cscale(cexp(thB2), 0.5));
+    const fIn = line(xl1, yB, xL, yB), fA1 = line(xL, yB, xL, yT), fA2 = line(xL, yT, xR, yT), fB1 = line(xL, yB, xR, yB), fB2 = line(xR, yB, xR, yT);
+    const fO1 = line(xR, yT, xD1, yT), fO2 = line(xR, yT, xR, yD2 + fs * 1.2);
+    const p1 = cabs(E1) ** 2, p2 = cabs(E2) ** 2;      // p1 = Detector 1 = exit 2 (sin²), p2 = Detector 2 = exit 1 (cos²)
+    // table
+    ctx.fillStyle = pal.clad; ctx.globalAlpha = 0.6; ctx.fillRect(xL - fs * 2, yT - fs * 2.6, xR - xL + fs * 4, yB - yT + fs * 5.2); ctx.globalAlpha = 1;
+    // beam glow (power)
+    const gw = fs * 1.5;
+    glow(ctx, fIn, gw, pal.ray, 0.22); glow(ctx, fA1, gw, pal.accent, 0.14); glow(ctx, fA2, gw, pal.accent, 0.14); glow(ctx, fB1, gw, pal.warm, 0.16); glow(ctx, fB2, gw, pal.warm, 0.16);
+    glow(ctx, fO1, gw, pal.ok, 0.28 * p1); glow(ctx, fO2, gw, pal.ray, 0.28 * p2);
+    // crystal and electrodes
+    const ch = fs * 2.0, eh = fs * 0.55, vFrac = Math.min(1, m.V / (2 * m.Vpi));
+    ctx.fillStyle = pal.core; ctx.fillRect(xc0, yT - ch / 2, xc1 - xc0, ch); ctx.strokeStyle = pal.muted; ctx.lineWidth = 1; ctx.strokeRect(xc0, yT - ch / 2, xc1 - xc0, ch);
+    ctx.fillStyle = pal.warm; ctx.globalAlpha = 0.3 + 0.6 * vFrac; ctx.fillRect(xc0, yT - ch / 2 - eh, xc1 - xc0, eh); ctx.globalAlpha = 0.5; ctx.fillRect(xc0, yT + ch / 2, xc1 - xc0, eh); ctx.globalAlpha = 1;
+    label(ctx, `EO crystal · V = ${fmtV(m.V)}`, (xc0 + xc1) / 2, yT - ch / 2 - eh - fs * 0.45, 'center', 'bottom', pal.ink, `700 ${fs * 0.92}px ${getFont()}`, pal);
+    label(ctx, 'LiNbO₃, d = 1 mm', (xc0 + xc1) / 2, yT + ch / 2 + eh + fs * 0.4, 'center', 'top', pal.muted, `${fs * 0.85}px ${getFont()}`, pal, false);
+    // waves
+    const lw = 2.2, A = fs * 0.6;
+    wave(ctx, fIn, 0, Lin, A, () => 0, pal.ray, lw, t, k0);
+    wave(ctx, fA1, Lin, Lv, A * r, () => PI, pal.accent, lw, t, k0);
+    wave(ctx, fA2, Lin + Lv, Lh, A * r, u => 2 * PI + dp * cu(xL + Lh * u), pal.accent, lw, t, k0);
+    wave(ctx, fB1, Lin, Lh, A * r, () => 0, pal.warm, lw, t, k0);
+    wave(ctx, fB2, Lin + Lh, Lv, A * r, () => PI, pal.warm, lw, t, k0);
+    if (m.energy) {
+      wave(ctx, fO1, sB, xD1 - xR, A * 0.5, () => thA1, pal.accent, 1.4, t, k0, 0.75); wave(ctx, fO1, sB, xD1 - xR, A * 0.5, () => thB1, pal.warm, 1.4, t, k0, 0.75);
+      wave(ctx, fO2, sB, yT - yD2 - fs * 1.2, A * 0.5, () => thA2, pal.accent, 1.4, t, k0, 0.75); wave(ctx, fO2, sB, yT - yD2 - fs * 1.2, A * 0.5, () => thB2, pal.warm, 1.4, t, k0, 0.75);
+    }
+    wave(ctx, fO1, sB, xD1 - xR, A * cabs(E1), () => carg(E1), pal.ok, 3, t, k0);
+    wave(ctx, fO2, sB, yT - yD2 - fs * 1.2, A * cabs(E2), () => carg(E2), pal.ray, 3, t, k0);
+    // optics: all four oriented "/"
+    const R = fs * 1.25;
+    const mirror = (x, y, name, lx, ly) => {
+      ctx.strokeStyle = pal.ink; ctx.lineWidth = 5; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(x - R, y + R); ctx.lineTo(x + R, y - R); ctx.stroke();
+      ctx.strokeStyle = pal.muted; ctx.lineWidth = 1.2; for (let i = -3; i <= 3; i++) { const cx = x + i * R / 3.5, cy = y - i * R / 3.5; const sx = name === 'M1' ? -1 : 1; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + sx * fs * 0.35 * (name === 'M1' ? 1 : -1) * -1, cy + (name === 'M1' ? -1 : 1) * fs * 0.35 * -1); ctx.stroke(); }
+      label(ctx, `Mirror ${name.slice(1)}`, lx, ly, 'center', 'middle', pal.muted, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    };
+    const splitter = (x, y, name, lx, ly) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-PI / 4);
+      ctx.fillStyle = pal.core; ctx.globalAlpha = 0.85; ctx.fillRect(-R * 1.45, -fs * 0.25, R * 2.9, fs * 0.5); ctx.globalAlpha = 1;
+      ctx.strokeStyle = pal.muted; ctx.lineWidth = 1; ctx.strokeRect(-R * 1.45, -fs * 0.25, R * 2.9, fs * 0.5);
+      ctx.strokeStyle = pal.accent; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-R * 1.45, -fs * 0.25); ctx.lineTo(R * 1.45, -fs * 0.25); ctx.stroke();   // coated face, upper-left
+      ctx.restore();
+      label(ctx, name, lx, ly, 'center', 'middle', pal.muted, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    };
+    mirror(xL, yT, 'M1', xL - fs * 3.3, yT); mirror(xR, yB, 'M2', xR + fs * 3.3, yB);
+    splitter(xL, yB, 'Splitter 1', xL, yB + fs * 2.3); splitter(xR, yT, 'Splitter 2', xR + fs * 4.0, yT + fs * 1.6);
+    // laser
+    ctx.fillStyle = pal.ink; ctx.beginPath(); ctx.roundRect(xl0, yB - fs * 1.2, xl1 - xl0, fs * 2.4, fs * 0.3); ctx.fill();
+    ctx.fillStyle = pal.bg; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Laser', (xl0 + xl1) / 2, yB);
+    // detectors
+    const det = (x, y, p, name, vert, col) => {
+      ctx.fillStyle = col; ctx.globalAlpha = 0.12 + 0.88 * p; ctx.beginPath();
+      if (vert) ctx.roundRect(x - fs * 1.3, y - fs * 0.6, fs * 2.6, fs * 1.2, fs * 0.25); else ctx.roundRect(x, y - fs * 1.3, fs * 1.2, fs * 2.6, fs * 0.25);
+      ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = pal.ink; ctx.lineWidth = 1.5; ctx.stroke();
+      const tx = vert ? x + fs * 1.9 : x + fs * 1.9, ty = y;
+      label(ctx, name, tx, ty - fs * 0.62, 'left', 'middle', pal.ink, `700 ${fs}px ${getFont()}`, pal, false);
+      label(ctx, pct(p), tx, ty + fs * 0.72, 'left', 'middle', col, `700 ${fs * 1.25}px ${monoFont()}`, pal, false);
+    };
+    det(xD1, yT, p1, 'Detector 1', false, pal.ok);
+    det(xR, yD2, p2, 'Detector 2', true, pal.ray);
+    // π bookkeeping
+    if (m.pis) {
+      const bf = fs * 0.95;
+      badge(ctx, xL - fs * 1.5, yB - fs * 2.3, 'π', pal.accent, bf, pal);           // splitter 1, reflected from the air side
+      badge(ctx, xL + fs * 1.7, yT + fs * 1.6, 'π', pal.accent, bf, pal);           // mirror 1
+      badge(ctx, xR - fs * 1.7, yB - fs * 1.6, 'π', pal.warm, bf, pal);             // mirror 2
+      badge(ctx, xR - fs * 1.6, yT - fs * 2.6, 'π', pal.accent, bf, pal);           // splitter 2, arm A reflects up from the air side
+      badge(ctx, xR + fs * 1.6, yT + fs * 2.6 - fs * 4.2, '0', pal.warm, bf, pal);  // splitter 2, arm B reflects right from the glass side
+      if (dp > 0.004) badge(ctx, (xc0 + xc1) / 2, yT + ch / 2 + fs * 2.4, `+${fmtPh(dp)}`, pal.accent, bf, pal);
+      // tally
+      const tx = W * 0.012, ty = H * 0.02, rows = [
+        ['Detector 1', `A: 2π${dp > 0.004 ? '+Δφ' : ''}`, 'B: π', fmtPh(((2 * PI + dp - PI) % (2 * PI) + 2 * PI) % (2 * PI) || 0)],
+        ['Detector 2', `A: 3π${dp > 0.004 ? '+Δφ' : ''}`, 'B: π', fmtPh(((3 * PI + dp - PI) % (2 * PI) + 2 * PI) % (2 * PI) || 0)],
+      ];
+      ctx.save(); ctx.font = `${fs * 0.9}px ${getFont()}`;
+      const bw = Math.max(W * 0.26, fs * 13), bh = fs * 5.4;
+      ctx.fillStyle = pal.bg; ctx.globalAlpha = 0.92; ctx.fillRect(tx, ty, bw, bh); ctx.globalAlpha = 1; ctx.strokeStyle = pal.line; ctx.strokeRect(tx, ty, bw, bh);
+      ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.9}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('Phase picked up', tx + fs * 0.5, ty + fs * 0.4);
+      rows.forEach((rw, i) => {
+        const yy = ty + fs * (1.9 + 1.6 * i);
+        ctx.font = `700 ${fs * 0.85}px ${getFont()}`; ctx.fillStyle = i ? pal.ray : pal.ok; ctx.fillText(rw[0], tx + fs * 0.5, yy);
+        ctx.font = `${fs * 0.85}px ${monoFont()}`; ctx.fillStyle = pal.accent; ctx.fillText(rw[1], tx + bw * 0.44, yy); ctx.fillStyle = pal.warm; ctx.fillText(rw[2], tx + bw * 0.8, yy);
+      });
+      ctx.restore();
+      const d1 = ((dp + PI) % (2 * PI)), d2 = (dp % (2 * PI));
+      label(ctx, `A − B: ${fmtPh(d1 === 0 ? 0 : d1)} → ${Math.abs(Math.cos(d1 / 2)) < 0.1 ? 'cancel' : Math.abs(Math.cos(d1 / 2)) > 0.95 ? 'add' : 'partly'}`, xD1 + fs * 1.9, yT + fs * 2.3, 'left', 'middle', pal.ok, `700 ${fs * 0.85}px ${getFont()}`, pal);
+      label(ctx, `A − B: ${d2 < 0.004 ? '2π' : fmtPh(d2)} → ${Math.abs(Math.cos(d2 / 2)) < 0.1 ? 'cancel' : Math.abs(Math.cos(d2 / 2)) > 0.95 ? 'add' : 'partly'}`, xR + fs * 1.9, yD2 + fs * 2.15, 'left', 'middle', pal.ray, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    }
+    if (m.energy) label(ctx, `${pct(p1)} + ${pct(p2)} = 100 % of the laser power`, xD1 + fs * 1.9, yB, 'left', 'middle', pal.ink, `700 ${fs * 0.92}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+
+  // ---------- integrated interferometer ----------
+  function drawChip(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(15, Math.min(22, W / 44));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const dp = m.dphi, k0 = 2 * PI / (fs * 2.3), r = Math.SQRT1_2;
+    const yc = H * 0.5, d = H * 0.26, x0 = W * 0.025, xs = W * 0.11, xa = W * 0.19, xb = W * 0.47, xm = W * 0.56, xm2 = W * 0.63, x1 = W * 0.71, g = fs * 0.55;
+    // substrate
+    ctx.fillStyle = pal.clad; ctx.fillRect(x0 - fs * 0.4, H * 0.06, x1 - x0 + fs * 0.8, H * 0.88);
+    label(ctx, 'LiNbO₃ chip', x0 + fs * 0.2, H * 0.94 - fs * 0.5, 'left', 'bottom', pal.muted, `${fs * 0.92}px ${getFont()}`, pal, false);
+    const sCurve = (u, ya, yb) => ya + (yb - ya) * ease(u);
+    const P = (xA, xB, ya, yb) => u => [xA + (xB - xA) * u, sCurve(u, ya, yb)];
+    const cx = m.cx;
+    const E = cscale(cadd(cexp(dp), [1, 0]), 0.5), O = cscale(cadd(cexp(dp), [-1, 0]), 0.5);   // even (guided / port 1), odd (radiated / port 2)
+    const yEnd = cx ? g : 0;
+    const segs = [
+      { f: P(x0, xs, yc, yc), amp: 1, th: () => 0, col: pal.ray, s0: 0 },
+      { f: P(xs, xa, yc, yc - d), amp: r, th: () => 0, col: pal.accent },
+      { f: P(xs, xa, yc, yc + d), amp: r, th: () => 0, col: pal.warm },
+      { f: P(xa, xb, yc - d, yc - d), amp: r, th: u => dp * Math.min(1, Math.max(0, (u - 0.06) / 0.88)), col: pal.accent },
+      { f: P(xa, xb, yc + d, yc + d), amp: r, th: () => 0, col: pal.warm },
+      { f: P(xb, xm, yc - d, yc - yEnd), amp: r, th: () => dp, col: pal.accent },
+      { f: P(xb, xm, yc + d, yc + yEnd), amp: r, th: () => 0, col: pal.warm },
+    ];
+    const lens = segs.map(s => pathLen(s.f));
+    segs[0].s0 = 0; segs[1].s0 = segs[2].s0 = lens[0]; segs[3].s0 = segs[4].s0 = lens[0] + lens[1]; segs[5].s0 = segs[6].s0 = lens[0] + lens[1] + lens[3];
+    const sJ = lens[0] + lens[1] + lens[3] + lens[5];
+    // electrodes: signal on arm A, ground between the arms
+    const eh = fs * 0.8, vFrac = Math.min(1, m.V / (2 * m.Vpi));
+    ctx.fillStyle = pal.warm; ctx.globalAlpha = 0.3 + 0.6 * vFrac; ctx.fillRect(xa + fs, yc - d - eh * 2.1, xb - xa - 2 * fs, eh); ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.warm; ctx.lineWidth = 1.5; ctx.strokeRect(xa + fs, yc - d - eh * 2.1, xb - xa - 2 * fs, eh);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.35; ctx.fillRect(xa + fs, yc - d + eh * 1.1, xb - xa - 2 * fs, eh * 0.8); ctx.globalAlpha = 1;
+    label(ctx, `V = ${fmtV(m.V)}`, (xa + xb) / 2, yc - d - eh * 1.6, 'center', 'middle', pal.ink, `700 ${fs * 0.95}px ${monoFont()}`, pal);
+    label(ctx, 'ground', (xa + xb) / 2, yc - d + eh * 1.5, 'center', 'middle', pal.muted, `${fs * 0.8}px ${getFont()}`, pal, false);
+    label(ctx, 'arm A', xa + fs * 0.2, yc - d - eh * 2.8, 'left', 'bottom', pal.accent, `700 ${fs * 0.88}px ${getFont()}`, pal, false);
+    label(ctx, 'arm B', xa + fs * 0.2, yc + d + fs * 1.1, 'left', 'top', pal.warm, `700 ${fs * 0.88}px ${getFont()}`, pal, false);
+    // output side paths
+    let outs;
+    if (cx) {
+      const fc1 = P(xm, xm2, yc - g, yc - g), fc2 = P(xm, xm2, yc + g, yc + g);
+      const fo1 = P(xm2, x1, yc - g, yc - d * 0.65), fo2 = P(xm2, x1, yc + g, yc + d * 0.65);
+      outs = { fc1, fc2, fo1, fo2 };
+    } else outs = { fo1: P(xm, x1, yc, yc) };
+    // waveguide cores
+    ctx.lineCap = 'round';
+    const core = f => { ctx.strokeStyle = pal.core; ctx.lineWidth = fs * 0.95; ctx.beginPath(); for (let i = 0; i <= 40; i++) { const [x, y] = f(i / 40); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); };
+    segs.forEach(s => core(s.f)); Object.values(outs).forEach(core);
+    if (cx) { ctx.fillStyle = pal.core; ctx.fillRect(xm, yc - g - fs * 0.45, xm2 - xm, 2 * g + fs * 0.9); label(ctx, '2×2 coupler', (xm + xm2) / 2, yc + g + fs * 1.0, 'center', 'top', pal.muted, `${fs * 0.82}px ${getFont()}`, pal, false); }
+    // radiation from the Y-junction (schematic)
+    const ao = cabs(O), I2 = ao * ao;
+    if (!cx && I2 > 0.003) {
+      const ang = 0.28, Lr = W * 0.36;
+      for (const sgn of [-1, 1]) {
+        ctx.fillStyle = pal.ok; ctx.globalAlpha = 0.16 * I2; ctx.beginPath(); ctx.moveTo(xm, yc); ctx.lineTo(xm + Lr * Math.cos(ang - 0.12), yc + sgn * Lr * Math.sin(ang - 0.12)); ctx.lineTo(xm + Lr * Math.cos(ang + 0.14), yc + sgn * Lr * Math.sin(ang + 0.14)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+        const f = line(xm, yc, xm + Lr * Math.cos(ang), yc + sgn * Lr * Math.sin(ang));
+        wave(ctx, f, sJ, Lr, fs * 0.6 * ao * r * 1.2, () => carg(O) + (sgn > 0 ? PI : 0), pal.ok, 2.4, t, k0, 1, u => Math.max(0, 1 - u * 0.9));
+      }
+      label(ctx, `radiated into the substrate ${pct(I2)}`, W - fs * 0.5, yc + d * 1.5, 'right', 'middle', pal.ok, `700 ${fs * 0.95}px ${getFont()}`, pal);
+    }
+    // waves in the arms
+    segs.forEach((s, j) => wave(ctx, s.f, s.s0, lens[j], fs * 0.55 * s.amp, s.th, s.col, 2.2, t, k0));
+    if (cx) {
+      const lc = pathLen(outs.fc1);
+      wave(ctx, outs.fc1, sJ, lc, fs * 0.55 * r, () => dp, pal.accent, 2, t, k0, 0.8); wave(ctx, outs.fc2, sJ, lc, fs * 0.55 * r, () => 0, pal.warm, 2, t, k0, 0.8);
+      const lo = pathLen(outs.fo1);
+      wave(ctx, outs.fo1, sJ + lc, lo, fs * 0.55 * cabs(E), () => carg(E), pal.ray, 3, t, k0);
+      wave(ctx, outs.fo2, sJ + lc, lo, fs * 0.55 * cabs(O), () => carg(O) + PI / 2, pal.ok, 3, t, k0);
+    } else wave(ctx, outs.fo1, sJ, pathLen(outs.fo1), fs * 0.55 * cabs(E), () => carg(E), pal.ray, 3, t, k0);
+    // exits
+    const exitDot = (y, p, col) => { ctx.fillStyle = col; ctx.globalAlpha = 0.15 + 0.85 * p; ctx.beginPath(); ctx.arc(x1 + fs * 1.0, y, fs * (0.35 + 0.55 * p), 0, 2 * PI); ctx.fill(); ctx.globalAlpha = 1; };
+    if (cx) {
+      exitDot(yc - d * 0.65, m.p1, pal.ray);
+      label(ctx, 'port 1 → fiber', x1 + fs * 2.2, yc - d * 0.65 - fs * 0.65, 'left', 'middle', pal.ink, `700 ${fs * 0.92}px ${getFont()}`, pal, false);
+      label(ctx, pct(m.p1), x1 + fs * 2.2, yc - d * 0.65 + fs * 0.7, 'left', 'middle', pal.ray, `700 ${fs * 1.2}px ${monoFont()}`, pal, false);
+      // monitor photodiode
+      const py = yc + d * 0.65;
+      ctx.fillStyle = pal.ok; ctx.globalAlpha = 0.15 + 0.85 * m.p2; ctx.beginPath(); ctx.roundRect(x1 + fs * 0.4, py - fs * 1.1, fs * 1.2, fs * 2.2, fs * 0.25); ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = pal.ink; ctx.lineWidth = 1.5; ctx.stroke();
+      label(ctx, 'port 2 → monitor PD', x1 + fs * 2.2, py - fs * 0.65, 'left', 'middle', pal.ink, `700 ${fs * 0.92}px ${getFont()}`, pal, false);
+      label(ctx, pct(m.p2), x1 + fs * 2.2, py + fs * 0.7, 'left', 'middle', pal.ok, `700 ${fs * 1.2}px ${monoFont()}`, pal, false);
+      label(ctx, `photocurrent ${fmt(P_CHIP_MW * m.p2, 1)} mA`, x1 + fs * 2.2, py + fs * 2.1, 'left', 'middle', pal.ok, `700 ${fs * 0.9}px ${getFont()}`, pal, false);
+    } else {
+      exitDot(yc, m.p1, pal.ray);
+      label(ctx, 'out → fiber', x1 + fs * 2.2, yc - fs * 0.65, 'left', 'middle', pal.ink, `700 ${fs * 0.92}px ${getFont()}`, pal, false);
+      label(ctx, pct(m.p1), x1 + fs * 2.2, yc + fs * 0.7, 'left', 'middle', pal.ray, `700 ${fs * 1.2}px ${monoFont()}`, pal, false);
+    }
+    label(ctx, 'in', x0, yc - fs * 1.3, 'left', 'bottom', pal.muted, `700 ${fs * 0.92}px ${getFont()}`, pal, false);
+    // energy annotations at the junction
+    if (m.energy) {
+      const ax = (xa + xb) / 2, f9 = `700 ${fs * 0.95}px ${getFont()}`;
+      label(ctx, `in step: ${pct(m.p1)} → ${cx ? 'port 1' : 'guided output'}`, ax, yc - fs * 0.9, 'center', 'middle', pal.ray, f9, pal);
+      label(ctx, `out of step: ${pct(m.p2)} → ${cx ? 'port 2' : 'radiates'}`, ax, yc + fs * 0.9, 'center', 'middle', pal.ok, f9, pal);
+    }
+    ctx.restore();
+  }
+
+  // ---------- exit powers against Δφ ----------
+  function drawCurves(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.2 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Power at the two exits', fs * 0.8, fs * 0.6);
+    const { sx, sy } = axes(ctx, B, [0, 2], [0, 1], pal, fs, `Δφ (units of π) · V_π = ${fmtV(m.Vpi)}`, 'P / P_in', H, { xStep: 0.5, yStep: 0.25, xf: v => v === 0 ? '0' : v === 1 ? 'π' : v === 2 ? '2π' : `${v}π`, yf: v => v.toFixed(2) });
+    const curve = (fn, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= 200; i++) { const u = 2 * i / 200; i ? ctx.lineTo(sx(u), sy(fn(u * PI))) : ctx.moveTo(sx(u), sy(fn(u * PI))); } ctx.stroke(); };
+    curve(x => Math.cos(x / 2) ** 2, pal.ray, 2.8); curve(x => Math.sin(x / 2) ** 2, pal.ok, 2.8);
+    if (m.energy) { ctx.setLineDash([5, 5]); curve(() => 1, pal.ink, 1.6); ctx.setLineDash([]); label(ctx, 'sum = 1', sx(m.dphi / PI < 1 ? 0.3 : 1.7), sy(1) + fs * 0.75, 'center', 'middle', pal.ink, `700 ${fs * 0.9}px ${getFont()}`, pal); }
+    const u = m.dphi / PI;
+    ctx.strokeStyle = pal.muted; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(sx(u), B.y0); ctx.lineTo(sx(u), B.y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = pal.ray; ctx.beginPath(); ctx.arc(sx(u), sy(m.p1), fs * 0.4, 0, 2 * PI); ctx.fill();
+    ctx.fillStyle = pal.ok; ctx.beginPath(); ctx.arc(sx(u), sy(m.p2), fs * 0.4, 0, 2 * PI); ctx.fill();
+    const lx = u < 1 ? B.x1 - fs * 0.3 : B.x0 + fs * 0.3, al = u < 1 ? 'right' : 'left';
+    label(ctx, `exit 1: ${m.names[0]}`, lx, B.y0 + fs * 0.9, al, 'middle', pal.ray, `700 ${fs * 0.88}px ${getFont()}`, pal);
+    label(ctx, `exit 2: ${m.names[1]}`, lx, B.y0 + fs * 2.3, al, 'middle', pal.ok, `700 ${fs * 0.88}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+
+  // ---------- phasors, or the energy ledger ----------
+  function drawAux(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    const dp = m.dphi;
+    if (!m.energy) {
+      ctx.fillText('Arm phasors', fs * 0.8, fs * 0.6);
+      const R = Math.min(W * 0.2, H * 0.3), cxp = W * 0.3, cyp = H * 0.56;
+      ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cxp, cyp, R, 0, 2 * PI); ctx.stroke();
+      const arrow = (x0, y0, ang, len, col, lw, dash) => { const xe = x0 + len * Math.cos(ang), ye = y0 - len * Math.sin(ang); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xe, ye); ctx.stroke(); ctx.setLineDash([]); if (len > fs * 0.4) { const hl = fs * 0.5; ctx.beginPath(); ctx.moveTo(xe, ye); ctx.lineTo(xe - hl * Math.cos(ang - 0.4), ye + hl * Math.sin(ang - 0.4)); ctx.lineTo(xe - hl * Math.cos(ang + 0.4), ye + hl * Math.sin(ang + 0.4)); ctx.fill(); } return [xe, ye]; };
+      const a = R * 0.5;
+      const [bx, by] = arrow(cxp, cyp, 0, a, pal.warm, 2.5);
+      arrow(bx, by, dp, a, pal.accent, 2.5);
+      const s = cadd([1, 0], cexp(dp)), dfv = cadd(cexp(dp), [-1, 0]);
+      arrow(cxp, cyp, carg(s), cabs(s) * a, pal.ray, 4);
+      arrow(cxp, cyp, carg(dfv), cabs(dfv) * a, pal.ok, 3, [6, 4]);
+      ctx.font = `${fs * 0.9}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const tx = W * 0.56; let ty = H * 0.3;
+      [['B', pal.warm, 'arm B'], ['A', pal.accent, `arm A, +${fmtPh(dp)}`], ['A + B', pal.ray, `exit 1: ${pct(m.p1)}`], ['A − B', pal.ok, `exit 2: ${pct(m.p2)}`]].forEach(([k, col, txt]) => {
+        ctx.fillStyle = col; ctx.font = `700 ${fs * 0.95}px ${monoFont()}`; ctx.fillText(k, tx, ty);
+        ctx.fillStyle = pal.ink; ctx.font = `${fs * 0.88}px ${getFont()}`; ctx.fillText(txt, tx + fs * 3.6, ty); ty += fs * 1.6;
+      });
+      ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.85}px ${getFont()}`; wrapText(ctx, 'One exit gets the sum, the other the difference.', tx, ty + fs * 0.4, W - tx - fs * 0.6, fs * 1.2);
+      ctx.restore(); return;
+    }
+    ctx.fillText('Where the energy goes', fs * 0.8, fs * 0.6);
+    // ledger bars
+    const bx0 = fs * 0.8, bx1 = W - fs * 0.8, bh = fs * 1.7;
+    let y = fs * 2.5;
+    ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.85; ctx.fillRect(bx0, y, bx1 - bx0, bh); ctx.globalAlpha = 1;
+    label(ctx, `${m.tab === 'free' ? 'Laser' : 'Into the chip'} 100 %`, bx0 + fs * 0.4, y + bh / 2, 'left', 'middle', '#ffffff', `700 ${fs * 0.95}px ${getFont()}`, pal, false);
+    y += bh + fs * 0.5;
+    const xm = bx0 + (bx1 - bx0) * m.p1;
+    ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.85; ctx.fillRect(bx0, y, xm - bx0, bh); ctx.fillStyle = pal.ok; ctx.fillRect(xm, y, bx1 - xm, bh); ctx.globalAlpha = 1;
+    y += bh + fs * 0.35;
+    ctx.font = `700 ${fs * 0.88}px ${getFont()}`; ctx.textBaseline = 'top';
+    ctx.fillStyle = pal.ray; ctx.textAlign = 'left'; ctx.fillText(`${m.names[0]} ${pct(m.p1)}`, bx0, y);
+    ctx.fillStyle = pal.ok; ctx.textAlign = 'right'; ctx.fillText(`${m.names[1]} ${pct(m.p2)}`, bx1, y);
+    y += fs * 1.7;
+    // mode picture: in-step and out-of-step parts across the two arms
+    const pw = (W - fs * 2.4) / 2, ph = H - y - fs * 2.6;
+    const prof = (x0p, amp, odd, col, title, fate) => {
+      const yb = y + ph * 0.55, sc = ph * 0.38;
+      ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0p, yb); ctx.lineTo(x0p + pw, yb); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 2.8; ctx.beginPath();
+      for (let i = 0; i <= 80; i++) { const xx = -1 + 2 * i / 80, v = Math.exp(-(((xx + 0.45) / 0.2) ** 2)) + (odd ? -1 : 1) * Math.exp(-(((xx - 0.45) / 0.2) ** 2)), px = x0p + pw * i / 80, py = yb - sc * amp * v; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.stroke();
+      ctx.fillStyle = col; ctx.font = `700 ${fs * 0.85}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(title, x0p + pw / 2, y - fs * 0.1);
+      ctx.fillStyle = pal.ink; ctx.font = `${fs * 0.82}px ${getFont()}`; ctx.textBaseline = 'bottom'; ctx.fillText(fate, x0p + pw / 2, H - fs * 0.5);
+    };
+    const fate = m.tab === 'free' ? ['→ Detector 2', '→ Detector 1'] : m.cx ? ['→ port 1', '→ port 2'] : ['→ guided output', '→ not guided: radiates'];
+    prof(fs * 0.8, Math.abs(Math.cos(dp / 2)), false, pal.ray, 'in step (symmetric)', fate[0]);
+    prof(fs * 1.6 + pw, Math.abs(Math.sin(dp / 2)), true, pal.ok, 'out of step (antisymmetric)', fate[1]);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  function explainHTML(m) {
+    if (m.tab === 'free') return `<p>Splitter 2 has two exits, and the light must take one of them. Each detector receives a part from arm A and a part from arm B, and the reflection phases make them add at one detector exactly when they cancel at the other.</p><p>So when Detector 2 goes dark, its light is at Detector 1: <b>${pct(m.p2)} + ${pct(m.p1)} = 100 %</b>. Nothing is absorbed, and nothing goes back to the laser.</p>`;
+    if (m.cx) return `<p>The coupler is a second splitter running backwards. It sends the in-step (symmetric) part of the two arms to port 1 and the out-of-step (antisymmetric) part to port 2.</p><p>So the "off" light leaves through port 2, where a monitor photodiode reads it (${fmt(P_CHIP_MW * m.p2, 1)} mA here). The control loop can use that current to hold the bias point.</p>`;
+    return `<p>The Y-junction has only one exit, a single-mode waveguide. It guides only the in-step (symmetric) part of the two arms.</p><p>The out-of-step (antisymmetric) part is not a mode of that waveguide. It radiates into the substrate as stray light (<b>${pct(m.p2)}</b> now). On a crowded chip that light can reach other devices, and the substrate absorbs some of it as heat.</p>`;
+  }
+
+  // ---------- presentation mode ----------
+  const DEMO_DURATION = 66;
+  const CAPTIONS = [
+    [0, 7, 'Two paths, two detectors', 'Splitter 1 sends half of the light along each arm. Splitter 2 recombines the arms toward two detectors.'],
+    [7, 17, 'Count the π shifts', 'Mirrors and air-side reflections add π, glass-side reflections add nothing. At Detector 1 the two paths differ by π and cancel; at Detector 2 they add.'],
+    [17, 29, 'Dark does not mean lost', 'The crystal adds Δφ to arm A. As Δφ grows to π the light moves from Detector 2 to Detector 1, and the total stays 100 %.'],
+    [29, 36, 'A bulk crystal needs hundreds of volts', 'With the electrodes 1 mm apart on a 2 cm crystal, V_π is about 260 V.'],
+    [36, 48, 'On a chip: the Y-junction', 'The in-step part of the two arms forms the guided mode. The out-of-step part is antisymmetric; the single-mode output cannot guide it, so it radiates into the substrate.'],
+    [48, 58, 'A 2×2 coupler gives the light a second exit', 'Now the out-of-step part leaves through port 2, where a monitor photodiode reads it.'],
+    [58, 66, 'Same physics, a few volts', 'Electrodes 10 µm apart over 3 cm bring V_π down to about 3.4 V. The light is never destroyed: it takes the other exit, or it leaves the chip.'],
+  ];
+  function demoState(t) {
+    const st = { tab: 'free', cx: false, dphi: 0, energy: false, pis: false };
+    if (t < 7) { }
+    else if (t < 17) st.pis = true;
+    else if (t < 29) { st.energy = true; st.dphi = PI * ease((t - 18) / 6); }
+    else if (t < 36) { st.energy = true; st.dphi = PI * (1 - 0.5 * ease((t - 29) / 4)); }
+    else if (t < 48) { st.tab = 'chip'; st.energy = true; st.dphi = PI * ease((t - 38) / 6); }
+    else if (t < 58) { st.tab = 'chip'; st.cx = true; st.energy = true; st.dphi = PI * (1 - 0.65 * ease((t - 51) / 4)); }
+    else { st.tab = 'chip'; st.cx = true; st.energy = true; st.dphi = PI * (0.35 + 0.65 * (0.5 - 0.5 * Math.cos(2 * PI * (t - 58) / 8))); }
+    return st;
+  }
+  function drawDemo(ctx, W, H, t) {
+    const pal = LIGHT;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const st = demoState(t), m = model(st);
+    const sw = Math.round(W * 0.64), sh = Math.round(H * 0.56), pad = W * 0.02;
+    (st.tab === 'free' ? drawFree : drawChip)(ctx, 0, 0, sw, sh, m, t, { fontSize: W / 68 });
+    const bw = (sw - pad) / 2;
+    drawCurves(ctx, 0, sh + pad * 0.3, bw, H - sh - pad * 0.6, m, t, { fontSize: W / 82 });
+    drawAux(ctx, bw + pad, sh + pad * 0.3, bw, H - sh - pad * 0.6, m, t, { fontSize: W / 82 });
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, sh); ctx.lineTo(sw, sh); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 1.6, pw = W - px - pad * 1.6;
+    const rows = [['Phase difference Δφ', fmtPh(m.dphi)], ['Half-wave voltage V_π', fmtV(m.Vpi)], ['Voltage V', fmtV(m.V)], [m.names[0], pct(m.p1)], [m.names[1], pct(m.p2)]];
+    const cap = CAPTIONS.find(cc => t >= cc[0] && t < cc[1]) || CAPTIONS[CAPTIONS.length - 1];
+    demoPanel(ctx, W, H, px, pw, st.tab === 'free' ? 'Mach–Zehnder in free space' : 'Mach–Zehnder on a chip', ['P_exit1 = P_in cos²(Δφ/2)', 'P_exit2 = P_in sin²(Δφ/2)'], rows, null, cap, 'Ideal lossless interferometer, LiNbO₃, λ = 1.55 µm, one arm driven.', pal);
+  }
+
+  // ---------- app wiring ----------
+  const dc = $('dev'), cc = $('cur'), ac = $('aux');
+  const state = { tab: 'free', cx: false, dphi: 0, energy: false, pis: false };
+  let cur = model(state), simT = 0, last = performance.now();
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function syncUI() {
+    const m = cur = model(state);
+    $('dp').value = state.dphi / PI; $('dpOut').textContent = fmtPh(state.dphi);
+    $('dpHint').textContent = `needs V = ${fmtV(m.V)} on arm A (V_π = ${fmtV(m.Vpi)})`;
+    $('cxGroup').style.visibility = state.tab === 'chip' ? 'visible' : 'hidden';
+    $('bPi').hidden = state.tab !== 'free';
+    $('bEnergy').setAttribute('aria-pressed', String(state.energy)); $('bPi').setAttribute('aria-pressed', String(state.pis));
+    $('explain').hidden = !state.energy; $('explainText').innerHTML = explainHTML(m);
+    const s = $('status');
+    if (m.p1 > 0.97) { s.className = 'status ok'; s.innerHTML = `${m.names[0]}: bright<small>The arms arrive in step at exit 1.</small>`; }
+    else if (m.p2 > 0.97) { s.className = 'status hot'; s.innerHTML = `${m.names[0]}: dark<small>${state.tab === 'free' ? 'All the light is at Detector 1.' : state.cx ? 'All the light leaves through port 2.' : 'All the light radiates into the chip.'}</small>`; }
+    else { s.className = 'status bad'; s.innerHTML = `Shared between the exits<small>${pct(m.p1)} and ${pct(m.p2)}.</small>`; }
+    setTiles([['Phase difference Δφ', fmtPh(state.dphi)], ['Voltage on arm A', fmtV(m.V), 'warm'], [m.names[0], pct(m.p1), 'ray'], [m.names[1], pct(m.p2), 'ok']]);
+    $('rVpi').textContent = fmtV(m.Vpi); $('rV').textContent = fmtV(m.V);
+    $('rE1L').textContent = `Exit 1: ${m.names[0]}`; $('rE2L').textContent = `Exit 2: ${m.names[1]}`;
+    $('rE1').textContent = `${fmt(m.p1 * 100, 1)} %`; $('rE2').textContent = `${fmt(m.p2 * 100, 1)} %`; $('rTot').textContent = '100 %';
+    $('rD').textContent = m.cfg.d; $('rL').textContent = m.cfg.L;
+  }
+  function draw(t) {
+    let { w, h, dpr } = sizeCanvas(dc), ctx = dc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); (cur.tab === 'free' ? drawFree : drawChip)(ctx, 0, 0, w, h, cur, t);
+    ({ w, h, dpr } = sizeCanvas(cc)); ctx = cc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawCurves(ctx, 0, 0, w, h, cur, t);
+    ({ w, h, dpr } = sizeCanvas(ac)); ctx = ac.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawAux(ctx, 0, 0, w, h, cur, t);
+  }
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; if (!reduced) simT += dt;
+    if (DEMO) { const { w, h, dpr } = sizeCanvas(dc); const ctx = dc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, simT % DEMO_DURATION); }
+    else draw(simT);
+    requestAnimationFrame(frame);
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); if (reduced) draw(simT); }); } };
+  $('dp').addEventListener('input', e => { state.dphi = +e.target.value * PI; later(); });
+  const seg = (ids, key, vals) => ids.forEach((id, i) => $(id).addEventListener('click', () => { state[key] = vals[i]; ids.forEach((j, k) => $(j).setAttribute('aria-pressed', String(k === i))); later(); }));
+  seg(['tFree', 'tChip'], 'tab', ['free', 'chip']); seg(['cY', 'cX'], 'cx', [false, true]);
+  $('bEnergy').addEventListener('click', () => { state.energy = !state.energy; later(); });
+  $('bPi').addEventListener('click', () => { state.pis = !state.pis; later(); });
+
+  window.mfDemo = { duration: DEMO_DURATION, draw(t) { const { w, h, dpr } = sizeCanvas(dc); const ctx = dc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, t); }, model, demoState, state, syncUI, drawStatic(t) { draw(t); } };
+
+  syncUI();
+  if (reduced) draw(0.3);
+  if (!window.__noLoop) requestAnimationFrame(frame);
+})();
+</script>
+
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
