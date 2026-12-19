@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Sensitivity, Power Penalty and Reach</title>
+<meta name="claude:search" content="Interactive lab on receiver sensitivity and link reach: power along a fiber link against the sensitivity of a PIN or APD receiver, with the power penalty of a finite extinction ratio or laser RIN and the resulting reach in kilometres. Charts show sensitivity against bit rate, penalty curves and the RIN error floor.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: power along the link with sensitivity and reach + the received levels on top, two charts below, instrument column on the right */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+.segrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 1.05rem; margin-top: 10px; }
+body.rin .only-ex, body:not(.rin) .only-rin { display: none; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Sensitivity, Power Penalty and Reach</h1>
+    <p>Receiver sensitivity is the least average power that still gives the target Q; with thermal noise alone <span class="law">P̄_rec = Q σ_T / R</span>. Whatever the transmitter has above it is the budget for fiber loss: at 0.2 dB/km, every dB is 5 km. A "0" that is not dark (extinction ratio r_ex) or a laser whose intensity fluctuates (RIN, r_I) costs extra power, the power penalty, and RIN can make some BERs unreachable at any power.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="Impairment">
+      <button id="tE" aria-pressed="true">Extinction ratio</button>
+      <button id="tR" aria-pressed="false">RIN and the error floor</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene">
+        <canvas id="sc" class="big" aria-label="Optical power along the fiber, the receiver sensitivity with and without the penalty, the reach, and the received 1 and 0 levels with their noise"></canvas>
+        <div class="scene-bar">
+          <div class="legend"><span><i style="background:var(--ray)"></i>signal power along the fiber</span><span><i style="background:var(--ok)"></i>ideal sensitivity</span><span><i style="background:var(--warm)"></i>with the penalty</span></div>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card scene"><canvas id="ca" class="small" aria-label="Left chart"></canvas></div>
+        <div class="card scene"><canvas id="cb" class="small" aria-label="Right chart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Link</p>
+        <div class="ctl">
+          <label for="br">Bit rate B <output id="brOut"></output></label>
+          <input id="br" type="range" min="0" max="2" step="0.005" value="1">
+        </div>
+        <div class="ctl" style="margin-top:8px">
+          <label for="pt">Transmitter power <output id="ptOut"></output></label>
+          <input id="pt" type="range" min="-5" max="10" step="0.1" value="5">
+        </div>
+        <div class="ctl" style="margin-top:8px">
+          <label for="qt">Target Q <output id="qtOut"></output></label>
+          <input id="qt" type="range" min="3" max="8" step="0.01" value="6">
+        </div>
+        <div class="segrow"><span>Detector</span>
+          <div class="seg" role="group" aria-label="Detector"><button id="dP" aria-pressed="true">PIN</button><button id="dA" aria-pressed="false">APD</button></div>
+        </div>
+        <p class="section-title" style="margin-top:14px">Impairment</p>
+        <div class="ctl only-ex">
+          <label for="rx">Extinction ratio r_ex = P₀/P₁ <output id="rxOut"></output></label>
+          <input id="rx" type="range" min="0" max="0.5" step="0.001" value="0">
+        </div>
+        <div class="ctl only-rin">
+          <label for="ri">RIN parameter r_I <output id="riOut"></output></label>
+          <input id="ri" type="range" min="0" max="0.25" step="0.001" value="0">
+          <span class="hint" id="riHint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <p class="section-title">Readouts</p>
+        <div class="status" id="status"></div>
+        <dl class="readouts" id="ro"></dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Thermal noise σ_T² = (4k_BT/R_L)F_nΔf with R_L = 50 Ω, F_n = 3 dB, T = 300 K and Δf = B (as in the recorded lecture; with Δf = B/2 every sensitivity is 1.5 dB lower). R = 1 A/W. Levels: I₁ = 2MRP̄/(1 + r_ex), I₀ = r_ex I₁. Noise on each level: σ² = σ_T² + 2qMF_A IΔf + (r_I I)², and Q = (I₁ − I₀)/(σ₁ + σ₀); the sensitivity is the P̄ that gives the target Q (slides 43–48). With r_ex alone and thermal noise this is the slide's (1 + r_ex)/(1 − r_ex)·Qσ_T/R; with RIN alone it is Q(σ_T + qQΔf)/[R(1 − r_I²Q²)], which has no solution when r_I ≥ 1/Q. APD: k_A = 0.7, gain chosen for the least power. Reach = (transmitter power − required power)/(0.2 dB/km); no connectors, margin or dispersion. Each tab applies only its own impairment.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+
+  // ---------- physics ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const berQ = Q => 0.5 * erfc(Q / Math.SQRT2);
+  const QE = 1.602e-19, KT = 1.381e-23 * 300, RL = 50, FN = 2, RESP = 1, KA = 0.7, ALPHA = 0.2;
+  const FA = M => KA * M + (1 - KA) * (2 - 1 / M);
+  const sigT = B => Math.sqrt(4 * KT / RL * FN * B);          // Δf = B
+  // Q at average power P (W)
+  function Qof(P, B, M, rex, ri) {
+    const F = M > 1 ? FA(M) : 1, df = B, sT2 = sigT(B) ** 2;
+    const I1 = 2 * M * RESP * P / (1 + rex), I0 = rex * I1;
+    const v = I => sT2 + 2 * QE * M * F * I * df + (ri * I) ** 2;
+    return (I1 - I0) / (Math.sqrt(v(I1)) + Math.sqrt(v(I0)));
+  }
+  const Qmax = (rex, ri) => ri > 0 ? (1 - rex) / (ri * (1 + rex)) : Infinity;
+  function reqP(B, M, Q, rex, ri) {
+    if (Q >= Qmax(rex, ri) * 0.9999) return Infinity;
+    let lo = -90, hi = 40;
+    if (Qof(1e-3 * 10 ** (hi / 10), B, M, rex, ri) < Q) return Infinity;
+    for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (Qof(1e-3 * 10 ** (mid / 10), B, M, rex, ri) < Q) lo = mid; else hi = mid; }
+    return 1e-3 * 10 ** (hi / 10);
+  }
+  function best(B, apd, Q, rex, ri) {
+    if (!apd) return { P: reqP(B, 1, Q, rex, ri), M: 1 };
+    let bp = Infinity, bm = 1;
+    for (let i = 0; i <= 80; i++) { const M = 10 ** (2 * i / 80), P = reqP(B, M, Q, rex, ri); if (P < bp) { bp = P; bm = M; } }
+    return { P: bp, M: bm };
+  }
+  const dBm = P => 10 * Math.log10(P / 1e-3);
+  function model(st) {
+    const rex = st.tab === 'ex' ? st.rex : 0, ri = st.tab === 'rin' ? st.ri : 0;
+    const ideal = best(st.B, st.apd, st.Q, 0, 0), real = best(st.B, st.apd, st.Q, rex, ri);
+    const pen = isFinite(real.P) ? dBm(real.P) - dBm(ideal.P) : Infinity;
+    const reach = isFinite(real.P) ? Math.max(0, (st.Ptx - dBm(real.P)) / ALPHA) : 0;
+    const reach0 = Math.max(0, (st.Ptx - dBm(ideal.P)) / ALPHA);
+    return { ...st, rexE: rex, riE: ri, ideal, real, pen, reach, reach0, floor: !isFinite(real.P), ber: berQ(st.Q), qmax: Qmax(rex, ri) };
+  }
+
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  const fmtW = p => !isFinite(p) ? '∞' : p >= 1e-3 ? `${fmt(p * 1e3, 2)} mW` : p >= 1e-6 ? `${fmt(p * 1e6, 2)} µW` : `${fmt(p * 1e9, 1)} nW`;
+  const fmtD = d => !isFinite(d) ? '∞' : `${d >= 0 ? '+' : ''}${fmt(d, 1)} dBm`;
+  const fmtB = b => b >= 10 ? `${fmt(b, 0)} Gb/s` : `${fmt(b, 1)} Gb/s`;
+  const fmtP = p => p >= 0.01 ? fmt(p, 3) : fmtE(p);
+  const powLabel = v => v === 0 ? '1' : `10${sup(v)}`;
+  const gpdf = (x, mu, s) => Math.exp(-0.5 * ((x - mu) / s) ** 2) / (s * Math.sqrt(2 * PI));
+
+  // ---------- main scene ----------
+  function drawScene(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(15, Math.min(22, W / 44));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const sw = W * 0.64;
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText("Power along the link: let's talk kilometres", fs * 0.8, fs * 0.5);
+    // link icons
+    const iy = fs * 2.6, ih = fs * 1.6, x0 = fs * 4.4, x1 = sw - fs * 1.2;
+    ctx.fillStyle = pal.ray; ctx.fillRect(x0 - fs * 3.6, iy, fs * 3.2, ih); ctx.fillStyle = '#fff'; ctx.font = `700 ${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Tx', x0 - fs * 2.0, iy + ih / 2);
+    const xs = Math.max(60, Math.ceil(Math.max(m.reach0, m.reach) * 1.45 / 20) * 20), kx = km => x0 + (x1 - x0) * km / xs;
+    ctx.strokeStyle = pal.ray; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0 - fs * 0.4, iy + ih / 2); ctx.lineTo(kx(m.reach), iy + ih / 2); ctx.stroke();
+    ctx.fillStyle = pal.accent; ctx.fillRect(kx(m.reach) - fs * 0.2, iy, fs * 2.6, ih); ctx.fillStyle = '#fff'; ctx.fillText(m.apd ? 'APD' : 'PIN', kx(m.reach) + fs * 1.1, iy + ih / 2);
+    // power chart
+    const P0 = dBm(m.ideal.P), P1 = isFinite(m.real.P) ? dBm(m.real.P) : null;
+    const ylo = Math.floor(Math.min(P0, P1 ?? P0) - 6), yhi = Math.ceil(m.Ptx + 3);
+    const B = { x0, x1, y0: iy + ih + fs * 1.4, y1: H - fs * 2.6 };
+    const { sx, sy } = axes(ctx, B, [0, xs], [ylo, yhi], pal, fs, 'distance along the fiber (km)', 'power (dBm)', H, { yStep: niceStep(yhi - ylo, 5) });
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    // penalty band
+    if (P1 !== null && P1 - P0 > 0.05) { ctx.fillStyle = pal.warm; ctx.globalAlpha = 0.18; ctx.fillRect(B.x0, sy(P1), B.x1 - B.x0, sy(P0) - sy(P1)); ctx.globalAlpha = 1; }
+    if (m.floor) { ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.12; ctx.fillRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.globalAlpha = 1; }
+    const hl = (v, col, dash, lw) => { ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(B.x0, sy(v)); ctx.lineTo(B.x1, sy(v)); ctx.stroke(); ctx.setLineDash([]); };
+    hl(P0, pal.ok, [8, 6], 2.4);
+    if (P1 !== null) hl(P1, pal.warm, [], 3);
+    // signal line
+    ctx.strokeStyle = pal.ray; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx(0), sy(m.Ptx)); ctx.lineTo(sx(xs), sy(m.Ptx - ALPHA * xs)); ctx.stroke();
+    // reach markers
+    const mark = (km, col, txt, up) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(sx(km), sy(m.Ptx - ALPHA * km)); ctx.lineTo(sx(km), B.y1); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx(km), sy(m.Ptx - ALPHA * km), fs * 0.38, 0, 2 * PI); ctx.fill(); };
+    if (m.reach0 > 0) mark(m.reach0, pal.ok);
+    if (!m.floor && m.reach > 0 && Math.abs(m.reach0 - m.reach) > 0.3) mark(m.reach, pal.warm);
+    ctx.restore();
+    const lf = `700 ${fs * 0.88}px ${getFont()}`;
+    label(ctx, `transmitter ${fmtD(m.Ptx)}`, sx(0) + fs * 0.4, sy(m.Ptx) - fs * 0.3, 'left', 'bottom', pal.ray, lf, pal);
+    label(ctx, `sensitivity ${fmtD(P0)} (${fmtW(m.ideal.P)})`, B.x1 - fs * 0.3, sy(P0) + fs * 0.3, 'right', 'top', pal.ok, lf, pal);
+    if (P1 !== null && P1 - P0 > 0.05) label(ctx, `penalty +${fmt(P1 - P0, 2)} dB = ${fmt((P1 - P0) / ALPHA, 1)} km`, B.x0 + fs * 0.3, sy(P1) - fs * 0.3, 'left', 'bottom', pal.warm, lf, pal);
+    if (m.floor) label(ctx, `Error floor: r_I ≥ 1/Q, no power is enough`, (B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, 'center', 'middle', pal.ray, `700 ${fs * 1.15}px ${getFont()}`, pal);
+    else label(ctx, `reach ${fmt(m.reach, 0)} km`, sx(m.reach) + fs * 0.6, sy(m.Ptx - ALPHA * m.reach) - fs * 0.5, 'left', 'bottom', m.reach0 - m.reach > 0.3 ? pal.warm : pal.ok, `700 ${fs * 1.05}px ${getFont()}`, pal);
+    // ---------- received levels at the ideal sensitivity ----------
+    const px0 = sw + fs * 1.6, px1 = W - fs * 0.8, py0 = fs * 3.6, py1 = H - fs * 2.6;
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sw + fs * 0.4, 0); ctx.lineTo(sw + fs * 0.4, H); ctx.stroke();
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Levels at the same power', px0 - fs * 0.6, fs * 0.5);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.fillText(`P̄ = ideal sensitivity, ${m.apd ? `APD M = ${fmt(m.ideal.M, 0)}` : 'PIN'}`, px0 - fs * 0.6, fs * 1.75);
+    const M = m.ideal.M, F = M > 1 ? FA(M) : 1, df = m.B, sT2 = sigT(m.B) ** 2, P = m.ideal.P;
+    const I1 = 2 * M * RESP * P / (1 + m.rexE), I0 = m.rexE * I1, v = I => Math.sqrt(sT2 + 2 * QE * M * F * I * df + (m.riE * I) ** 2), s1 = v(I1), s0 = v(I0);
+    const Iref = 2 * M * RESP * P, Qnow = (I1 - I0) / (s1 + s0), ID = (s0 * I1 + s1 * I0) / (s0 + s1);
+    const lo = -0.35 * Iref, hi = 1.35 * Iref, yy = I => py1 - (py1 - py0) * (I - lo) / (hi - lo);
+    const pk = Math.max(gpdf(0, 0, Math.min(s1, s0)), 1e-30), xx = d => px0 + (px1 - px0 - fs) * Math.min(1, d / pk);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(px0, py0, px1 - px0, py1 - py0);
+    ctx.save(); ctx.beginPath(); ctx.rect(px0, py0, px1 - px0, py1 - py0); ctx.clip();
+    const curve = (mu, s, col, tail) => {
+      ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(px0, yy(ID)); const a = tail > 0 ? ID : lo, b = tail > 0 ? hi : ID;
+      for (let i = 0; i <= 160; i++) { const I = a + (b - a) * i / 160; ctx.lineTo(xx(gpdf(I, mu, s)), yy(I)); } ctx.lineTo(px0, yy(b)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i <= 300; i++) { const I = lo + (hi - lo) * i / 300, x = xx(gpdf(I, mu, s)); i ? ctx.lineTo(x, yy(I)) : ctx.moveTo(x, yy(I)); } ctx.stroke();
+    };
+    curve(I1, s1, pal.accent, -1); curve(I0, s0, pal.ok, 1);
+    for (const [I, c] of [[Iref, pal.muted], [0, pal.muted]]) { ctx.strokeStyle = c; ctx.setLineDash([3, 5]); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(px0, yy(I)); ctx.lineTo(px1, yy(I)); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.strokeStyle = pal.ray; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(px0, yy(ID)); ctx.lineTo(px1, yy(ID)); ctx.stroke();
+    ctx.restore();
+    label(ctx, '"1"', px1 - fs * 0.3, yy(I1) - fs * 0.2, 'right', 'bottom', pal.accent, `700 ${fs * 0.95}px ${getFont()}`, pal);
+    label(ctx, '"0"', px1 - fs * 0.3, yy(I0) + fs * 0.2, 'right', 'top', pal.ok, `700 ${fs * 0.95}px ${getFont()}`, pal);
+    const qc = Qnow >= m.Q - 0.01 ? pal.ok : pal.ray;
+    label(ctx, `Q = ${fmt(Qnow, 2)}`, px0 + fs * 0.3, py0 + fs * 0.3, 'left', 'top', qc, `700 ${fs * 1.05}px ${monoFont()}`, pal);
+    label(ctx, `BER = ${fmtP(berQ(Qnow))}`, px0 + fs * 0.3, py0 + fs * 1.7, 'left', 'top', qc, `700 ${fs * 0.85}px ${monoFont()}`, pal);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('probability →  (dotted: ideal 1 and 0)', (px0 + px1) / 2, py1 + fs * 0.4);
+    ctx.restore();
+  }
+
+  // ---------- sensitivity vs bit rate ----------
+  function drawSB(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const Bx = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`Sensitivity vs bit rate (Q = ${fmt(m.Q, 1)})`, fs * 0.8, fs * 0.6);
+    const { sx, sy } = axes(ctx, Bx, [0, 2], [-40, -5], pal, fs, 'bit rate (Gb/s)', 'P̄_rec (dBm)', H, { xStep: 1, yStep: 5, xf: v => String(10 ** v) });
+    ctx.save(); ctx.beginPath(); ctx.rect(Bx.x0, Bx.y0, Bx.x1 - Bx.x0, Bx.y1 - Bx.y0); ctx.clip();
+    for (const [apd, col] of [[false, pal.ink], [true, pal.warm]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = apd === m.apd ? 3.2 : 1.8; ctx.globalAlpha = apd === m.apd ? 1 : 0.55; ctx.beginPath();
+      for (let i = 0; i <= 60; i++) { const lb = 2 * i / 60, P = best(1e9 * 10 ** lb, apd, m.Q, 0, 0).P; i ? ctx.lineTo(sx(lb), sy(dBm(P))) : ctx.moveTo(sx(lb), sy(dBm(P))); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    label(ctx, 'PIN', sx(0.15), sy(dBm(best(1.4e9, false, m.Q, 0, 0).P)) - fs * 0.4, 'left', 'bottom', pal.ink, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    label(ctx, 'APD', sx(0.15), sy(dBm(best(1.4e9, true, m.Q, 0, 0).P)) + fs * 0.4, 'left', 'top', pal.warm, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    label(ctx, 'thermal PIN: +5 dB per decade (P ∝ √B)', Bx.x1 - fs * 0.3, Bx.y1 - fs * 0.3, 'right', 'bottom', pal.muted, `${fs * 0.78}px ${getFont()}`, pal);
+    ctx.fillStyle = m.apd ? pal.warm : pal.ink; ctx.beginPath(); ctx.arc(sx(Math.log10(m.B / 1e9)), sy(dBm(m.ideal.P)), fs * 0.45, 0, 2 * PI); ctx.fill();
+    label(ctx, fmtD(dBm(m.ideal.P)), W - fs * 0.8, fs * 0.6, 'right', 'top', m.apd ? pal.warm : pal.ink, `700 ${fs}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+  // ---------- penalty vs r_ex ----------
+  function drawPE(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const Bx = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Penalty vs extinction ratio', fs * 0.8, fs * 0.6);
+    const { sx, sy } = axes(ctx, Bx, [0, 0.5], [0, 6], pal, fs, 'r_ex = P₀/P₁', 'penalty (dB)', H, { xStep: 0.1, yStep: 1 });
+    const f = r => 10 * Math.log10((1 + r) / (1 - r));
+    ctx.save(); ctx.beginPath(); ctx.rect(Bx.x0, Bx.y0, Bx.x1 - Bx.x0, Bx.y1 - Bx.y0); ctx.clip();
+    ctx.strokeStyle = pal.warm; ctx.lineWidth = 3.2; ctx.beginPath(); for (let i = 0; i <= 200; i++) { const r = 0.5 * i / 200; i ? ctx.lineTo(sx(r), sy(f(r))) : ctx.moveTo(sx(r), sy(f(r))); } ctx.stroke();
+    ctx.strokeStyle = pal.muted; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx(0), sy(1)); ctx.lineTo(sx(0.115), sy(1)); ctx.lineTo(sx(0.115), sy(0)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    label(ctx, '1 dB at r_ex ≈ 0.12', sx(0.13), sy(1) + fs * 0.2, 'left', 'top', pal.muted, `700 ${fs * 0.82}px ${getFont()}`, pal);
+    label(ctx, 'thermal-noise PIN: 10 log[(1 + r)/(1 − r)]', Bx.x0 + fs * 0.3, Bx.y0 + fs * 0.3, 'left', 'top', pal.muted, `${fs * 0.78}px ${getFont()}`, pal);
+    const r = m.rexE; ctx.fillStyle = pal.warm; ctx.beginPath(); ctx.arc(sx(r), sy(Math.min(6, f(r))), fs * 0.45, 0, 2 * PI); ctx.fill();
+    if (m.tab === 'ex' && isFinite(m.pen)) { ctx.strokeStyle = pal.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sx(r), sy(Math.min(6, m.pen)), fs * 0.62, 0, 2 * PI); ctx.stroke(); }
+    label(ctx, `${fmt(m.tab === 'ex' ? m.pen : 0, 2)} dB`, W - fs * 0.8, fs * 0.6, 'right', 'top', pal.warm, `700 ${fs}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+  // ---------- BER vs received power (RIN) ----------
+  function drawBP(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const Bx = { x0: fs * 4.2, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('BER vs received power', fs * 0.8, fs * 0.6);
+    const c = dBm(m.ideal.P), xr = [Math.floor(c - 8), Math.floor(c + 12)];
+    const { sx, sy } = axes(ctx, Bx, xr, [-14, 0], pal, fs, 'P̄_rec (dBm)', 'BER', H, { xStep: 4, yStep: 2, yf: powLabel });
+    ctx.save(); ctx.beginPath(); ctx.rect(Bx.x0, Bx.y0, Bx.x1 - Bx.x0, Bx.y1 - Bx.y0); ctx.clip();
+    const M = m.ideal.M;
+    const curve = (ri, col, lw, dash) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath(); for (let i = 0; i <= 200; i++) { const d = xr[0] + (xr[1] - xr[0]) * i / 200, b = Math.log10(Math.max(1e-30, berQ(Qof(1e-3 * 10 ** (d / 10), m.B, M, 0, ri)))); i ? ctx.lineTo(sx(d), sy(b)) : ctx.moveTo(sx(d), sy(b)); } ctx.stroke(); ctx.setLineDash([]); };
+    curve(0, pal.ok, 2.2, [7, 5]);
+    if (m.riE > 0) { curve(m.riE, pal.warm, 3.2); const fl = Math.log10(berQ(1 / m.riE)); if (fl > -14) { ctx.strokeStyle = pal.ray; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(Bx.x0, sy(fl)); ctx.lineTo(Bx.x1, sy(fl)); ctx.stroke(); ctx.setLineDash([]); } }
+    const tg = Math.log10(m.ber); ctx.strokeStyle = pal.muted; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(Bx.x0, sy(tg)); ctx.lineTo(Bx.x1, sy(tg)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    label(ctx, `target ${fmtP(m.ber)}`, Bx.x0 + fs * 0.3, sy(tg) + fs * 0.2, 'left', 'top', pal.muted, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    if (m.riE > 0) { const fl = Math.log10(berQ(1 / m.riE)); if (fl > -14) label(ctx, `floor ½erfc(1/(r_I√2)) = ${fmtP(berQ(1 / m.riE))}`, Bx.x1 - fs * 0.3, sy(fl) - fs * 0.2, 'right', 'bottom', pal.ray, `700 ${fs * 0.8}px ${getFont()}`, pal); }
+    label(ctx, 'no RIN', sx(xr[0] + 1), sy(-1.5), 'left', 'middle', pal.ok, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    label(ctx, `r_I = ${fmt(m.riE, 3)}`, W - fs * 0.8, fs * 0.6, 'right', 'top', pal.warm, `700 ${fs}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+  // ---------- penalty vs r_I ----------
+  function drawPR(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const Bx = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`RIN penalty at Q = ${fmt(m.Q, 1)}`, fs * 0.8, fs * 0.6);
+    const { sx, sy } = axes(ctx, Bx, [0, 0.25], [0, 10], pal, fs, 'r_I', 'penalty (dB)', H, { xStep: 0.05, yStep: 2 });
+    const f = r => { const v = 1 - r * r * m.Q * m.Q; return v > 0 ? -10 * Math.log10(v) : Infinity; };
+    const rc = 1 / m.Q;
+    ctx.save(); ctx.beginPath(); ctx.rect(Bx.x0, Bx.y0, Bx.x1 - Bx.x0, Bx.y1 - Bx.y0); ctx.clip();
+    ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.12; ctx.fillRect(sx(rc), Bx.y0, Bx.x1 - sx(rc), Bx.y1 - Bx.y0); ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.warm; ctx.lineWidth = 3.2; ctx.beginPath(); let st = false; for (let i = 0; i <= 400; i++) { const r = 0.25 * i / 400, v = f(r); if (!isFinite(v) || v > 12) break; st ? ctx.lineTo(sx(r), sy(v)) : ctx.moveTo(sx(r), sy(v)); st = true; } ctx.stroke();
+    ctx.strokeStyle = pal.ray; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx(rc), Bx.y0); ctx.lineTo(sx(rc), Bx.y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    if (rc < 0.25) label(ctx, `floor: r_I ≥ 1/Q = ${fmt(rc, 3)}`, Math.min(sx(rc) + fs * 0.3, Bx.x1 - fs * 0.3), Bx.y0 + fs * 0.3, sx(rc) > (Bx.x0 + Bx.x1) * 0.6 ? 'right' : 'left', 'top', pal.ray, `700 ${fs * 0.82}px ${getFont()}`, pal);
+    label(ctx, '−10 log(1 − r_I²Q²)', Bx.x0 + fs * 0.3, Bx.y0 + fs * 1.8, 'left', 'top', pal.muted, `${fs * 0.8}px ${getFont()}`, pal);
+    const v = f(m.riE);
+    if (isFinite(v)) { ctx.fillStyle = pal.warm; ctx.beginPath(); ctx.arc(sx(Math.min(0.25, m.riE)), sy(Math.min(10, v)), fs * 0.45, 0, 2 * PI); ctx.fill(); }
+    label(ctx, isFinite(v) ? `${fmt(v, 2)} dB` : '∞', W - fs * 0.8, fs * 0.6, 'right', 'top', isFinite(v) ? pal.warm : pal.ray, `700 ${fs}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation mode ----------
+  const DEMO_DURATION = 72;
+  const CAPTIONS = [
+    [0, 10, 'Sensitivity sets the reach', 'At 10 Gb/s a thermal-noise PIN receiver needs about 15 µW (−18 dBm) for Q = 6. A +5 dBm transmitter leaves 23 dB for the fiber: about 115 km at 0.2 dB/km.'],
+    [10, 21, 'Faster means less sensitive', 'Thermal noise grows with the bandwidth, σ_T ∝ √Δf. Going from 10 to 40 Gb/s costs 3 dB of sensitivity, and before optical amplifiers, 15 km of reach.'],
+    [21, 31, 'An APD buys distance', 'The avalanche gain lifts the signal above the thermal noise. Here it saves about 10 dB (6–8 dB with a quieter amplifier), tens of kilometres, but it does not change the rules.'],
+    [31, 45, 'A "0" that is not dark', 'With r_ex = P₀/P₁ > 0 the two levels come closer at the same average power and Q drops. r_ex = 0.12 costs 1 dB, 5 km; r_ex = 0.3 costs 2.7 dB.'],
+    [45, 58, 'RIN: noise that grows with the signal', 'Laser intensity noise σ_I = r_I·I is proportional to the power. At Q = 6, r_I = 0.1 costs about 2 dB: more power, more noise.'],
+    [58, 72, 'The error floor', 'When r_I reaches 1/Q, the noise grows as fast as the signal. No power gives the target BER: the curve flattens into a floor.'],
+  ];
+  function demoState(t) {
+    const st = { tab: 'ex', B: 10e9, Ptx: 5, Q: 6, apd: false, rex: 0, ri: 0 };
+    if (t < 10) return st;
+    if (t < 21) { st.B = 10e9 * 4 ** (t < 17 ? ease((t - 11) / 4) : 1 - ease((t - 17.5) / 3)); return st; }
+    if (t < 31) { st.apd = t > 22.5; return st; }
+    if (t < 45) { st.rex = t < 38 ? 0.12 * ease((t - 32) / 4) : 0.12 + 0.18 * ease((t - 39) / 3); return st; }
+    st.tab = 'rin';
+    if (t < 58) { st.ri = 0.1 * ease((t - 46) / 6); return st; }
+    st.ri = 0.1 + 0.075 * ease((t - 59) / 5); return st;
+  }
+  function drawDemo(ctx, W, H, t) {
+    const pal = LIGHT;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const m = model(demoState(t));
+    const sw = Math.round(W * 0.64), sh = Math.round(H * 0.56), pad = W * 0.02;
+    drawScene(ctx, 0, 0, sw, sh, m, t, { fontSize: W / 68 });
+    const bw = (sw - pad) / 2, bh = H - sh - pad * 0.6, o1 = { fontSize: W / 82 };
+    if (m.tab === 'rin') { drawBP(ctx, 0, sh + pad * 0.3, bw, bh, m, t, o1); drawPR(ctx, bw + pad, sh + pad * 0.3, bw, bh, m, t, o1); }
+    else { drawSB(ctx, 0, sh + pad * 0.3, bw, bh, m, t, o1); drawPE(ctx, bw + pad, sh + pad * 0.3, bw, bh, m, t, o1); }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, sh); ctx.lineTo(sw, sh); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 1.6, pw = W - px - pad * 1.6;
+    const rows = [['Bit rate / detector', `${fmtB(m.B / 1e9)} / ${m.apd ? 'APD' : 'PIN'}`], ['Sensitivity (Q = 6)', `${fmtD(dBm(m.ideal.P))}`], [m.tab === 'rin' ? 'RIN parameter r_I' : 'Extinction ratio r_ex', fmt(m.tab === 'rin' ? m.riE : m.rexE, 3)], ['Power penalty', isFinite(m.pen) ? `${fmt(m.pen, 2)} dB` : '∞'], ['Reach at 0.2 dB/km', m.floor ? 'none' : `${fmt(m.reach, 0)} km`]];
+    const cap = CAPTIONS.find(cc => t >= cc[0] && t < cc[1]) || CAPTIONS[CAPTIONS.length - 1];
+    demoPanel(ctx, W, H, px, pw, 'Sensitivity and reach', ['P̄_rec = Q σ_T / R', 'δ = 10 log[(1 + r_ex)/(1 − r_ex)]'], rows, null, cap, '+5 dBm transmitter, Δf = B, R_L = 50 Ω, F_n = 3 dB, R = 1 A/W; APD k_A = 0.7 at its best gain.', pal);
+  }
+
+  // ---------- app wiring ----------
+  const sc = $('sc'), ca = $('ca'), cb = $('cb');
+  const state = { tab: 'ex', B: 10e9, Ptx: 5, Q: 6, apd: false, rex: 0.1, ri: 0.05 };
+  let cur = model(state);
+  function syncUI() {
+    const m = cur = model(state);
+    document.body.classList.toggle('rin', state.tab === 'rin');
+    $('br').value = Math.log10(state.B / 1e9); $('pt').value = state.Ptx; $('qt').value = state.Q; $('rx').value = state.rex; $('ri').value = state.ri;
+    $('brOut').textContent = fmtB(state.B / 1e9); $('ptOut').textContent = fmtD(state.Ptx); $('qtOut').textContent = `${fmt(state.Q, 2)} (BER ${fmtP(m.ber)})`;
+    $('rxOut').textContent = fmt(state.rex, 3); $('riOut').textContent = fmt(state.ri, 3);
+    $('riHint').textContent = `floor at r_I = 1/Q = ${fmt(1 / state.Q, 3)}; r_I² ≈ RIN·Δf, so r_I = ${fmt(state.ri, 3)} is RIN ≈ ${state.ri > 0 ? fmt(10 * Math.log10(state.ri ** 2 / state.B), 0) : '−∞'} dB/Hz`;
+    $('dP').setAttribute('aria-pressed', String(!state.apd)); $('dA').setAttribute('aria-pressed', String(state.apd));
+    const s = $('status');
+    if (m.floor) { s.className = 'status bad'; s.innerHTML = `Error floor<small>r_I ≥ 1/Q: no received power reaches Q = ${fmt(state.Q, 1)}.</small>`; }
+    else if (m.pen > 2) { s.className = 'status hot'; s.innerHTML = `Large penalty<small>${fmt(m.pen, 1)} dB costs ${fmt(m.pen / ALPHA, 0)} km of reach.</small>`; }
+    else { s.className = 'status ok'; s.innerHTML = `Penalty ${fmt(m.pen, 2)} dB<small>${m.pen < 1 ? 'Within a typical 1 dB allocation.' : 'Above a typical 1 dB allocation.'}</small>`; }
+    $('ro').innerHTML = `<dt>Thermal noise σ_T</dt><dd>${fmt(sigT(state.B) * 1e6, 2)} µA</dd><dt>Ideal sensitivity</dt><dd>${fmtW(m.ideal.P)} (${fmtD(dBm(m.ideal.P))})</dd>${state.apd ? `<dt>APD gain used</dt><dd>${fmt(m.real.M, 0)}</dd>` : ''}<dt>With the impairment</dt><dd>${m.floor ? '∞' : `${fmtW(m.real.P)} (${fmtD(dBm(m.real.P))})`}</dd><dt>Power penalty</dt><dd>${isFinite(m.pen) ? fmt(m.pen, 2) + ' dB' : '∞'}</dd><div class="sep"></div><dt>Budget: transmitter − sensitivity</dt><dd>${m.floor ? '—' : fmt(state.Ptx - dBm(m.real.P), 1) + ' dB'}</dd><dt>Reach without the impairment</dt><dd>${fmt(m.reach0, 0)} km</dd><dt>Reach with it</dt><dd>${m.floor ? 'none' : fmt(m.reach, 0) + ' km'}</dd>`;
+    setTiles([['Sensitivity', fmtD(dBm(m.ideal.P)), 'ok'], ['Power penalty', isFinite(m.pen) ? `${fmt(m.pen, 2)} dB` : '∞', 'warm'], ['Required power', m.floor ? '∞' : fmtD(dBm(m.real.P))], ['Reach', m.floor ? 'none' : `${fmt(m.reach, 0)} km`, 'ray']]);
+    draw();
+  }
+  function draw() {
+    const m = cur;
+    let { w, h, dpr } = sizeCanvas(sc), ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawScene(ctx, 0, 0, w, h, m, 0);
+    ({ w, h, dpr } = sizeCanvas(ca)); ctx = ca.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); m.tab === 'rin' ? drawBP(ctx, 0, 0, w, h, m, 0) : drawSB(ctx, 0, 0, w, h, m, 0);
+    ({ w, h, dpr } = sizeCanvas(cb)); ctx = cb.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); m.tab === 'rin' ? drawPR(ctx, 0, 0, w, h, m, 0) : drawPE(ctx, 0, 0, w, h, m, 0);
+  }
+  let simT = 0, last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (DEMO) { simT += dt; const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, simT % DEMO_DURATION); requestAnimationFrame(frame); }
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); }); } };
+  $('br').addEventListener('input', e => { state.B = 1e9 * 10 ** +e.target.value; later(); });
+  $('pt').addEventListener('input', e => { state.Ptx = +e.target.value; later(); });
+  $('qt').addEventListener('input', e => { state.Q = +e.target.value; later(); });
+  $('rx').addEventListener('input', e => { state.rex = +e.target.value; later(); });
+  $('ri').addEventListener('input', e => { state.ri = +e.target.value; later(); });
+  $('dP').addEventListener('click', () => { state.apd = false; later(); });
+  $('dA').addEventListener('click', () => { state.apd = true; later(); });
+  const tabs = () => [['tE', 'ex'], ['tR', 'rin']].forEach(([id, v]) => $(id).setAttribute('aria-pressed', String(state.tab === v)));
+  [['tE', 'ex'], ['tR', 'rin']].forEach(([id, v]) => $(id).addEventListener('click', () => { state.tab = v; tabs(); later(); }));
+  window.addEventListener('resize', () => { if (!DEMO) draw(); });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (!DEMO) draw(); });
+
+  window.srDemo = { duration: DEMO_DURATION, draw(t) { const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, t); }, model, demoState, state, syncUI };
+
+  if (!DEMO) syncUI();
+  if (DEMO && !window.__noLoop) requestAnimationFrame(frame);
+})();
+</script>
+
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

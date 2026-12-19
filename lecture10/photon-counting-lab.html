@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Counting Photons: Shot Noise and the Quantum Limit</title>
+<meta name="claude:search" content="Interactive lab on shot noise: photons arrive at random, are counted per time slot, and the histogram builds the Poisson distribution with variance equal to the mean. A quantum-limit tab shows bits as photons and errors when a one brings no photon, comparing photons per bit for ideal, APD and PIN receivers.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: photon arrivals, photocurrent and counts per time slot on the left of the top canvas, count histogram on the right; two charts below */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+button.wide { width: 100%; font-size: 1.05rem; padding: 10px 14px; margin-top: 12px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Counting Photons: Shot Noise and the Quantum Limit</h1>
+    <p>Photons arrive at random. Count them in equal time slots and the counts scatter around the mean N̄ with the Poisson distribution, whose variance equals its mean: <span class="law">⟨ΔN²⟩ = N̄</span>, so <span class="law">SNR = N̄²/⟨ΔN²⟩ = N̄</span>. This is shot noise, and no receiver can beat it. With no other noise, a "1" is only misread when it brings zero photons: <span class="law">BER = ½ e^(−N̄₁)</span>.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="Mode">
+      <button id="tC" aria-pressed="true">Photon counting</button>
+      <button id="tQ" aria-pressed="false">Quantum limit</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene">
+        <canvas id="sc" class="big" aria-label="Photon arrival times, the photocurrent they make, the count in each time slot, and the histogram of the counts against the Poisson distribution"></canvas>
+        <div class="scene-bar">
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card scene"><canvas id="ca" class="small" aria-label="Left chart"></canvas></div>
+        <div class="card scene"><canvas id="cb" class="small" aria-label="Photons per bit needed for BER 10^-9 by different receivers"></canvas></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Controls</p>
+        <div class="ctl">
+          <label for="nb" id="nbL">Mean photons per slot N̄ <output id="nbOut"></output></label>
+          <input id="nb" type="range" min="0" max="3" step="0.005" value="0.602">
+          <span class="hint" id="nbHint"></span>
+        </div>
+        <button id="bReset" class="wide">Reset histogram</button>
+      </div>
+      <div class="card">
+        <p class="section-title">Readouts</p>
+        <div class="status" id="status"></div>
+        <dl class="readouts" id="ro"></dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Each slot is a bit period. Counting mode: photon counts are Poisson with mean N̄ (detected photons, i.e. photo-electrons; slides 25–28). Quantum-limit mode: "0" bits carry no light, "1" bits carry N̄₁ photons on average, the detector is ideal (no thermal or dark noise), and the receiver decides 1 if it counts at least one photon. Then only P(0|1) = e^(−N̄₁) remains, BER = ½e^(−N̄₁), and 10⁻⁹ needs N̄₁ ≈ 20, i.e. about 10 photons per bit on average. Power equivalents use 10 Gb/s, λ = 1.55 µm (hν = 0.80 eV) and η = 0.8 (counting mode; the quantum limit assumes an ideal detector, η = 1). Photons per bit in the receiver comparison count the photons arriving (average power × bit slot / hν). Receiver comparison (Δf = 10 GHz, R_L = 50 Ω, F_n = 3 dB, T = 300 K, Q = 6): PIN P̄ = Qσ_T/R; APD (k_A = 0.7, optimum M) P̄ = (Q/R)(σ_T/M + qQF_AΔf) (slides 44, 46).</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+
+  // ---------- statistics ----------
+  function hash(n) { let x = Math.imul(n | 0, 374761393) ^ 0x5bd1e995; x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16; x = Math.imul(x ^ (x >>> 15), 2246822519); x ^= x >>> 13; return (x >>> 0) / 4294967296; }
+  function poisInv(u, mu) { let p = Math.exp(-mu), F = p, n = 0; while (u > F && n < 5000) { n++; p *= mu / n; F += p; if (p < 1e-300 && n > mu) break; } return n; }
+  const randn = () => Math.sqrt(-2 * Math.log(Math.random() + 1e-300)) * Math.cos(2 * PI * Math.random());
+  const poisRand = mu => mu > 300 ? Math.max(0, Math.round(mu + Math.sqrt(mu) * randn())) : poisInv(Math.random(), mu);
+  const lgam = n => { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; };
+  const LG = []; for (let i = 0; i <= 3000; i++) LG.push(i ? LG[i - 1] + Math.log(i) : 0);
+  const pois = (n, mu) => n < 0 ? 0 : Math.exp(n * Math.log(mu) - mu - (n <= 3000 ? LG[n] : lgam(n)));
+  const SUB = 20;                                     // sub-bins per slot
+  const bitOf = k => hash(k * 3 + 424242) < 0.5 ? 1 : 0;
+  // counts in sub-bin i of slot k, for a slot mean mu
+  const subCount = (k, i, mu) => mu <= 0 ? 0 : poisInv(hash(k * SUB + i + 1e6), mu / SUB);
+  function slot(k, st) {
+    const mu = st.mode === 'q' ? (bitOf(k) ? st.N : 0) : st.N;
+    const c = []; let n = 0; for (let i = 0; i < SUB; i++) { const v = subCount(k, i, mu); c.push(v); n += v; }
+    return { c, n, b: st.mode === 'q' ? bitOf(k) : null, mu };
+  }
+  const HNU = 1.282e-19, B = 10e9, ETA = 0.8;
+  const powerOf = (nAvg, eta = ETA) => nAvg * HNU * B / eta;     // average detected photons per bit -> optical power
+  // receiver comparison at 10 Gb/s
+  const RX = (() => {
+    const q = 1.602e-19, kT = 1.381e-23 * 300, df = 10e9, sT = Math.sqrt(4 * kT / 50 * 2 * df), Q = 6, R = 1;
+    const pin = Q * sT / R;
+    let apd = Infinity; for (let i = 0; i <= 2000; i++) { const M = 1 + 99 * i / 2000, F = 0.7 * M + 0.3 * (2 - 1 / M), P = Q / R * (sT / M + q * Q * F * df); apd = Math.min(apd, P); }
+    const nb = P => P / (HNU * B);  // photons arriving per bit
+    return { pin: nb(pin), apd: nb(apd), ql: Math.log(1 / 2e-9) / 2, pinP: pin, apdP: apd };
+  })();
+  function model(st) {
+    const q = st.mode === 'q';
+    const ber = q ? 0.5 * Math.exp(-st.N) : null;
+    const nAvg = q ? st.N / 2 : st.N;
+    return { ...st, q, ber, nAvg, P: powerOf(nAvg, q ? 1 : ETA), snr: st.N };
+  }
+
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  const fmtW = p => p >= 1e-3 ? `${fmt(p * 1e3, 2)} mW` : p >= 1e-6 ? `${fmt(p * 1e6, 2)} µW` : p >= 1e-9 ? `${fmt(p * 1e9, 2)} nW` : `${fmt(p * 1e12, 1)} pW`;
+  const dBm = p => 10 * Math.log10(p / 1e-3);
+  const fmtN = n => n >= 100 ? fmt(n, 0) : n >= 10 ? fmt(n, 1) : fmt(n, 2);
+  const fmtP = p => p >= 0.01 ? fmt(p, 3) : fmtE(p);
+  const powLabel = v => v === 0 ? '1' : `10${sup(v)}`;
+
+  // ---------- main scene ----------
+  const WIN = 7.2;
+  function drawScene(ctx, X, Y, W, H, m, t, hist, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(15, Math.min(22, W / 44));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const x0 = fs * 5.6, x1 = W * 0.6, tA = t - WIN, sx = tau => x0 + (x1 - x0) * (tau - tA) / WIN;
+    const rowB = m.q ? H * 0.13 : null;
+    const pY0 = H * (m.q ? 0.19 : 0.12), pY1 = H * (m.q ? 0.33 : 0.3);
+    const cY0 = H * (m.q ? 0.40 : 0.38), cY1 = H * 0.72, nY = H * 0.8, dY = H * 0.89;
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(m.q ? 'Bits as photons: "1" = light, "0" = dark' : 'Photons arriving at the detector', fs * 0.8, fs * 0.5);
+    const rl = (txt, y) => { ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.85}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x0 - fs * 0.4, y); };
+    if (m.q) rl('sent bit', rowB);
+    rl('photons', (pY0 + pY1) / 2); rl('current', (cY0 + cY1) / 2); rl('count', nY);
+    if (m.q) rl('decision', dY);
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 + 1, H); ctx.clip();
+    const k0 = Math.floor(tA) - 1, k1 = Math.floor(t);
+    const mu = m.N, subMean = mu / SUB;
+    const ymax = Math.max(2, subMean + 4 * Math.sqrt(subMean) + 1);
+    // slots
+    for (let k = k0; k <= k1; k++) {
+      const s = slot(k, m), xa = sx(k), xb = sx(k + 1), done = k + 1 <= t;
+      // slot frame
+      ctx.strokeStyle = pal.line; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(xa, pY0 - fs * 0.4); ctx.lineTo(xa, H * 0.94); ctx.stroke();
+      if (m.q) { ctx.fillStyle = s.b ? pal.core : pal.bg; ctx.fillRect(xa + 1, pY0 - fs * 0.3, xb - xa - 2, pY1 - pY0 + fs * 0.6); ctx.fillStyle = pal.muted; ctx.font = `700 ${fs}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(s.b), (xa + xb) / 2, rowB); }
+      // photons and current, only up to "now"
+      let run = 0;
+      for (let i = 0; i < SUB; i++) {
+        const ta = k + i / SUB; if (ta > t) break;
+        const c = s.c[i]; run += c;
+        const bx = sx(ta), bw = (xb - xa) / SUB;
+        const show = Math.min(c, mu > 60 ? 2 : c);
+        for (let j = 0; j < show; j++) { const u = hash((k * SUB + i) * 7 + j + 99), v = hash((k * SUB + i) * 7 + j + 991); ctx.fillStyle = pal.ray; ctx.beginPath(); ctx.arc(bx + bw * u, pY0 + (pY1 - pY0) * (0.15 + 0.7 * v), fs * (mu > 60 ? 0.13 : 0.22), 0, 2 * PI); ctx.fill(); }
+        const h = (cY1 - cY0) * Math.min(1, c / ymax);
+        ctx.fillStyle = pal.accent; ctx.globalAlpha = 0.85; ctx.fillRect(bx + 0.5, cY1 - h, bw - 1, h); ctx.globalAlpha = 1;
+      }
+      // count
+      const cx = (xa + xb) / 2, nShown = done ? s.n : run;
+      ctx.fillStyle = done ? pal.ink : pal.muted; ctx.font = `700 ${fs * (s.n >= 1000 ? 0.85 : 1.05)}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (k + 0.05 <= t) ctx.fillText(String(nShown), cx, nY);
+      if (m.q && done) {
+        const d = s.n >= 1 ? 1 : 0, err = d !== s.b;
+        ctx.fillStyle = err ? pal.ray : pal.ok; ctx.font = `700 ${fs}px ${monoFont()}`; ctx.fillText(String(d), cx, dY);
+        if (err) { ctx.strokeStyle = pal.ray; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, (nY + dY) / 2, fs * 1.4, 0, 2 * PI); ctx.stroke(); label(ctx, 'Error', cx, pY0 + (pY1 - pY0) / 2, 'center', 'middle', pal.ray, `700 ${fs}px ${getFont()}`, pal); }
+      }
+    }
+    // mean current line
+    if (mu > 0) { const ym = cY1 - (cY1 - cY0) * Math.min(1, subMean / ymax); ctx.strokeStyle = pal.ink; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, ym); ctx.lineTo(x1, ym); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.restore();
+    // detector "now" marker
+    ctx.strokeStyle = pal.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x1, pY0 - fs * 0.6); ctx.lineTo(x1, cY1); ctx.stroke();
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(x0, cY0, x1 - x0, cY1 - cY0);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('← earlier        time slots (one per bit)        now', (x0 + x1) / 2, H * (m.q ? 0.94 : 0.88));
+    if (mu > 60) label(ctx, 'dots: up to 2 per sub-slot shown', x0 + fs * 0.3, pY1 + fs * 0.2, 'left', 'top', pal.muted, `${fs * 0.75}px ${getFont()}`, pal);
+    label(ctx, 'mean', x1 - fs * 0.3, cY1 - (cY1 - cY0) * Math.min(1, subMean / ymax) - fs * 0.2, 'right', 'bottom', pal.ink, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    // ---------- histogram ----------
+    const hx0 = x1 + fs * 3.2, hx1 = W - fs * 1.0, hy0 = fs * 3.2, hy1 = H - fs * 2.8;
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x1 + fs * 1.4, 0); ctx.lineTo(x1 + fs * 1.4, H); ctx.stroke();
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(m.q ? 'Counts in the "1" slots' : 'Counts per slot', x1 + fs * 2.0, fs * 0.5);
+    const lo = m.q ? 0 : Math.max(0, Math.floor(mu - 4.5 * Math.sqrt(mu) - 1)), hi = Math.ceil(mu + 4.5 * Math.sqrt(mu) + 2);
+    const grp = Math.max(1, Math.ceil((hi - lo + 1) / 40)), nb = Math.ceil((hi - lo + 1) / grp);
+    const bins = new Float64Array(nb); let tot = 0;
+    if (hist) for (const [n, c] of hist.entries()) { const b = Math.floor((n - lo) / grp); if (b >= 0 && b < nb) bins[b] += c; tot += c; }
+    const pth = b => { let s = 0; for (let j = 0; j < grp; j++) s += pois(lo + b * grp + j, mu); return s; };
+    let pk = 0; for (let b = 0; b < nb; b++) pk = Math.max(pk, pth(b), tot ? bins[b] / tot : 0);
+    pk *= 1.12;
+    const bx = b => hx0 + (hx1 - hx0) * b / nb, by = p => hy1 - (hy1 - hy0) * p / pk;
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(hx0, hy0, hx1 - hx0, hy1 - hy0);
+    for (let b = 0; b < nb; b++) {
+      if (tot) { const p = bins[b] / tot; ctx.fillStyle = m.q && b === 0 ? pal.ray : pal.accent; ctx.globalAlpha = 0.7; ctx.fillRect(bx(b) + 1, by(p), bx(b + 1) - bx(b) - 2, hy1 - by(p)); ctx.globalAlpha = 1; }
+    }
+    ctx.strokeStyle = pal.ink; ctx.lineWidth = 2.6; ctx.beginPath();
+    for (let b = 0; b < nb; b++) { const x = (bx(b) + bx(b + 1)) / 2, y = by(pth(b)); b ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.stroke();
+    for (let b = 0; b < nb; b++) { ctx.fillStyle = pal.ink; ctx.beginPath(); ctx.arc((bx(b) + bx(b + 1)) / 2, by(pth(b)), fs * 0.16, 0, 2 * PI); ctx.fill(); }
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const tickStep = niceStep(hi - lo, 4);
+    for (let v = Math.ceil(lo / tickStep) * tickStep; v <= hi; v += tickStep) ctx.fillText(String(v), hx0 + (hx1 - hx0) * (v - lo + 0.5) / (nb * grp), hy1 + fs * 0.25);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.85}px ${getFont()}`; ctx.fillText('photons counted, n', (hx0 + hx1) / 2, hy1 + fs * 1.3);
+    label(ctx, 'Poisson P(n)', hx1 - fs * 0.3, hy0 + fs * 0.3, 'right', 'top', pal.ink, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    if (tot) label(ctx, `${tot.toLocaleString('en-US')} slots`, hx1 - fs * 0.3, hy0 + fs * 1.5, 'right', 'top', pal.accent, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    if (m.q) label(ctx, `P(0|1) = e^(−N̄₁) = ${fmtP(Math.exp(-mu))}`, hx0 + fs * 0.3, hy0 - fs * 0.4, 'left', 'bottom', pal.ray, `700 ${fs * 0.85}px ${getFont()}`, pal, false);
+    else if (hist && hist.size) {
+      let s = 0, s2 = 0, n = 0; for (const [v, c] of hist.entries()) { s += v * c; s2 += v * v * c; n += c; }
+      const mean = s / n, vr = s2 / n - mean * mean;
+      label(ctx, `mean ${fmt(mean, mean >= 100 ? 0 : 2)} · var ${fmt(vr, vr >= 100 ? 0 : 2)}`, hx0 + fs * 0.1, hy0 - fs * 0.4, 'left', 'bottom', pal.accent, `700 ${fs * 0.85}px ${monoFont()}`, pal, false);
+    }
+    ctx.restore();
+  }
+
+  // ---------- SNR vs mean count ----------
+  function drawSN(ctx, X, Y, W, H, m, t, meas, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const Bx = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    if (!m.q) {
+      ctx.fillText('Shot-noise limit: SNR = N̄', fs * 0.8, fs * 0.6);
+      const { sx, sy } = axes(ctx, Bx, [0, 3], [0, 3], pal, fs, 'mean count N̄', 'SNR = N̄² / variance', H, { xStep: 1, yStep: 1, xf: v => String(10 ** v), yf: v => String(10 ** v) });
+      ctx.strokeStyle = pal.accent; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx(0), sy(0)); ctx.lineTo(sx(3), sy(3)); ctx.stroke();
+      const lx = Math.log10(Math.max(1, m.N));
+      ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(sx(lx), sy(lx), fs * 0.42, 0, 2 * PI); ctx.fill();
+      if (meas && isFinite(meas) && meas > 0) { const ly = Math.log10(meas); ctx.strokeStyle = pal.ray; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx(lx), sy(Math.max(0, Math.min(3, ly))), fs * 0.62, 0, 2 * PI); ctx.stroke(); label(ctx, 'measured', sx(lx) + fs * 0.8, sy(Math.max(0, Math.min(3, ly))) + fs * 0.3, 'left', 'top', pal.ray, `700 ${fs * 0.8}px ${getFont()}`, pal); }
+      label(ctx, `SNR = ${fmtN(m.N)} (${fmt(10 * Math.log10(m.N), 1)} dB)`, W - fs * 0.8, fs * 0.6, 'right', 'top', pal.accent, `700 ${fs * 0.95}px ${monoFont()}`, pal, false);
+      label(ctx, 'relative spread 1/√N̄ shrinks', sx(1.6), sy(0.5), 'left', 'middle', pal.muted, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    } else {
+      ctx.fillText('BER = ½ e^(−N̄₁)', fs * 0.8, fs * 0.6);
+      const { sx, sy } = axes(ctx, Bx, [0, 30], [-13, 0], pal, fs, 'photons in a "1", N̄₁', 'BER', H, { xStep: 5, yStep: 2, yf: powLabel });
+      ctx.save(); ctx.beginPath(); ctx.rect(Bx.x0, Bx.y0, Bx.x1 - Bx.x0, Bx.y1 - Bx.y0); ctx.clip();
+      ctx.strokeStyle = pal.ray; ctx.lineWidth = 3; ctx.beginPath();
+      for (let i = 0; i <= 200; i++) { const n = 30 * i / 200, v = Math.log10(0.5) - n / Math.LN10; i ? ctx.lineTo(sx(n), sy(v)) : ctx.moveTo(sx(n), sy(v)); }
+      ctx.stroke();
+      ctx.strokeStyle = pal.muted; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx(0), sy(-9)); ctx.lineTo(sx(20), sy(-9)); ctx.lineTo(sx(20), sy(-13)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+      label(ctx, '10⁻⁹ at N̄₁ = 20', sx(0.5), sy(-9) - fs * 0.2, 'left', 'bottom', pal.muted, `700 ${fs * 0.85}px ${getFont()}`, pal);
+      const v = Math.max(-13, Math.log10(m.ber));
+      ctx.fillStyle = pal.ray; ctx.beginPath(); ctx.arc(sx(Math.min(30, m.N)), sy(v), fs * 0.42, 0, 2 * PI); ctx.fill();
+      label(ctx, `BER = ${fmtP(m.ber)}`, W - fs * 0.8, fs * 0.6, 'right', 'top', pal.ray, `700 ${fs * 0.95}px ${monoFont()}`, pal, false);
+    }
+    ctx.restore();
+  }
+
+  // ---------- photons per bit for 10⁻⁹ ----------
+  function drawPB(ctx, X, Y, W, H, m, t, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Photons arriving per bit for BER = 10⁻⁹', fs * 0.8, fs * 0.6);
+    const x0 = fs * 1.0, x1 = W - fs * 1.2, lx = v => x0 + (x1 - x0) * Math.log10(v) / 5;
+    const rows = [['Quantum limit (ideal)', RX.ql, pal.ray, null], ['APD receiver, k_A = 0.7', RX.apd, pal.warm, RX.apdP], ['PIN receiver, thermal-limited', RX.pin, pal.ink, RX.pinP]];
+    const y0 = fs * 3.0, rh = (H - fs * 5.2 - y0) / 3;
+    rows.forEach(([name, v, col, P], i) => {
+      const y = y0 + i * rh;
+      ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.88}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(name, x0, y);
+      const by0 = y + fs * 1.25, bh = rh - fs * 1.9;
+      ctx.fillStyle = col; ctx.globalAlpha = 0.85; ctx.fillRect(x0, by0, Math.max(3, lx(v) - x0), bh); ctx.globalAlpha = 1;
+      const inside = lx(v) > x1 - fs * 11;
+      label(ctx, `≈ ${(Math.round(v / (v > 1000 ? 10 : 1)) * (v > 1000 ? 10 : 1)).toLocaleString('en-US')}${P ? ` · ${fmtW(P)}` : ''}`, inside ? lx(v) - fs * 0.4 : lx(v) + fs * 0.4, by0 + bh / 2, inside ? 'right' : 'left', 'middle', col, `700 ${fs * 0.88}px ${monoFont()}`, pal);
+    });
+    const yA = H - fs * 2.0;
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, yA); ctx.lineTo(x1, yA); ctx.stroke();
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.82}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let e = 0; e <= 5; e++) { ctx.beginPath(); ctx.moveTo(lx(10 ** e), yA - 4); ctx.lineTo(lx(10 ** e), yA + 4); ctx.stroke(); ctx.fillText(e ? `10${sup(e)}` : '1', lx(10 ** e), yA + fs * 0.3); }
+    if (m.q) { const xv = lx(Math.max(1, m.nAvg)); ctx.strokeStyle = pal.accent; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(xv, y0); ctx.lineTo(xv, yA); ctx.stroke(); ctx.setLineDash([]); label(ctx, `now: ${fmtN(m.nAvg)}`, Math.max(x0 + fs * 2.5, xv), y0 - fs * 0.2, 'center', 'bottom', pal.accent, `700 ${fs * 0.8}px ${getFont()}`, pal); }
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation mode ----------
+  const DEMO_DURATION = 64;
+  const CAPTIONS = [
+    [0, 10, 'Photons arrive at random', 'With 4 photons per slot on average, the counts jump around: 2, 6, 3, 5… The histogram is the Poisson distribution, and it is lopsided.'],
+    [10, 22, 'More photons: the spread grows as √N̄', 'At N̄ = 20 and 60 the histogram looks Gaussian. The variance equals the mean, so the width grows only as √N̄ while the mean grows as N̄.'],
+    [22, 32, 'SNR = N̄', 'At 1000 photons per slot the current is a steady level with ±3 % ripple. SNR = N̄²/N̄ = N̄ = 30 dB. This is the shot-noise limit; nothing can beat it.'],
+    [32, 46, 'The quantum limit', 'Now "0" means no light. An ideal detector reads a 1 if it counts even one photon. With only 2 photons per "1" on average, one "1" in 7 brings none, and is read as 0.'],
+    [46, 64, '10 photons per bit', 'At N̄₁ = 20 the BER is ½e⁻²⁰ = 10⁻⁹: on average 10 photons per bit. A real PIN receiver needs about 12,000, because thermal noise, not photon statistics, sets its limit.'],
+  ];
+  function demoState(t) {
+    const st = { mode: 'c', N: 4 };
+    if (t < 10) return st;
+    if (t < 22) { st.N = t < 16 ? 4 + 16 * ease((t - 10.5) / 3) : 20 + 40 * ease((t - 16.5) / 3); return st; }
+    if (t < 32) { st.N = 60 * (1000 / 60) ** ease((t - 22.5) / 3); return st; }
+    st.mode = 'q';
+    if (t < 46) { st.N = 2; return st; }
+    st.N = 2 + 18 * ease((t - 47) / 5); return st;
+  }
+  const SPEED = 1.1;
+  const demoHistCache = new Map();
+  function demoHist(st, K) {
+    const key = `${st.mode}|${st.N.toFixed(3)}|${Math.floor(K / 50)}`;
+    if (demoHistCache.has(key)) return demoHistCache.get(key);
+    const h = new Map(), mu = st.N, NS = 1500;
+    for (let k = 0; k < NS; k++) { const n = mu > 300 ? Math.max(0, Math.round(mu + Math.sqrt(mu) * Math.sqrt(-2 * Math.log(hash(k * 2 + 5) + 1e-12)) * Math.cos(2 * PI * hash(k * 2 + 6)))) : poisInv(hash(k + 777), mu); h.set(n, (h.get(n) || 0) + 1); }
+    if (demoHistCache.size > 400) demoHistCache.clear();
+    demoHistCache.set(key, h); return h;
+  }
+  function drawDemo(ctx, W, H, t) {
+    const pal = LIGHT;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const st = demoState(t), m = model(st), ts = t * SPEED + WIN;
+    const sw = Math.round(W * 0.64), sh = Math.round(H * 0.56), pad = W * 0.02;
+    drawScene(ctx, 0, 0, sw, sh, m, ts, demoHist(st, ts), { fontSize: W / 68 });
+    const bw = (sw - pad) / 2, bh = H - sh - pad * 0.6, o1 = { fontSize: W / 82 };
+    drawSN(ctx, 0, sh + pad * 0.3, bw, bh, m, ts, null, o1);
+    drawPB(ctx, bw + pad, sh + pad * 0.3, bw, bh, m, ts, o1);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, sh); ctx.lineTo(sw, sh); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 1.6, pw = W - px - pad * 1.6;
+    const rows = m.q
+      ? [['Photons in a "1", N̄₁', fmtN(m.N)], ['Average photons per bit', fmtN(m.nAvg)], ['P(0|1) = e^(−N̄₁)', fmtP(Math.exp(-m.N))], ['BER = ½ e^(−N̄₁)', fmtP(m.ber)], ['Power at 10 Gb/s', `${fmtW(m.P)} (${fmt(dBm(m.P), 1)} dBm)`]]
+      : [['Mean count N̄', fmtN(m.N)], ['Variance', fmtN(m.N)], ['Relative spread 1/√N̄', `${fmt(100 / Math.sqrt(m.N), 1)} %`], ['SNR = N̄', `${fmtN(m.N)} (${fmt(10 * Math.log10(m.N), 1)} dB)`], ['Power at 10 Gb/s', `${fmtW(m.P)} (${fmt(dBm(m.P), 1)} dBm)`]];
+    const cap = CAPTIONS.find(cc => t >= cc[0] && t < cc[1]) || CAPTIONS[CAPTIONS.length - 1];
+    demoPanel(ctx, W, H, px, pw, m.q ? 'Quantum limit' : 'Counting photons', m.q ? ['P(0|1) = e^(−N̄₁)', 'BER = ½ e^(−N̄₁)'] : ['P(n) = N̄ⁿ e^(−N̄) / n!', '⟨ΔN²⟩ = N̄,  SNR = N̄'], rows, null, cap, m.q ? 'Ideal detector (η = 1), no thermal or dark noise. Power for 10 Gb/s, 1.55 µm.' : 'Detected photons per bit slot. Power for 10 Gb/s, 1.55 µm, η = 0.8.', pal);
+  }
+
+  // ---------- app wiring ----------
+  const sc = $('sc'), ca = $('ca'), cb = $('cb');
+  const state = { mode: 'c', N: 4 };
+  let cur = model(state), simT = WIN, last = performance.now();
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let hist = new Map(), bits = 0, errs = 0;
+  const resetHist = () => { hist = new Map(); bits = 0; errs = 0; };
+  function addSlots(n) {
+    for (let i = 0; i < n; i++) {
+      if (state.mode === 'q') { const b = Math.random() < 0.5 ? 1 : 0; bits++; if (!b) continue; const c = poisRand(state.N); if (c === 0) errs++; hist.set(c, (hist.get(c) || 0) + 1); }
+      else { const c = poisRand(state.N); hist.set(c, (hist.get(c) || 0) + 1); }
+    }
+  }
+  function stats() { let s = 0, s2 = 0, n = 0; for (const [v, c] of hist.entries()) { s += v * c; s2 += v * v * c; n += c; } const mean = s / n, vr = s2 / n - mean * mean; return { n, mean, vr, snr: mean * mean / vr }; }
+  function syncUI() {
+    const m = cur = model(state);
+    $('nb').min = m.q ? 0 : 0; $('nb').max = m.q ? 1.6 : 3;
+    $('nb').value = Math.log10(state.N);
+    $('nbL').firstChild.textContent = m.q ? 'Photons in a "1" bit, N̄₁ ' : 'Mean photons per slot N̄ ';
+    $('nbOut').textContent = fmtN(state.N);
+    $('nbHint').textContent = `= ${fmtW(m.P)} (${fmt(dBm(m.P), 1)} dBm) at 10 Gb/s, 1.55 µm, η = ${m.q ? '1 (ideal)' : '0.8'}`;
+    $('legend').innerHTML = '<span><i style="background:var(--ray)"></i>photons</span><span><i style="background:var(--accent)"></i>photocurrent, measured counts</span><span><i style="background:var(--ink)"></i>Poisson theory</span>';
+    syncStats();
+  }
+  function syncStats() {
+    const m = cur, s = stats(), st = $('status');
+    if (m.q) {
+      const ber = bits ? errs / bits : NaN;
+      if (m.ber < 1e-9) { st.className = 'status ok'; st.innerHTML = `BER below 10⁻⁹<small>Enough photons that a "1" almost never comes up empty.</small>`; }
+      else if (m.ber < 1e-3) { st.className = 'status hot'; st.innerHTML = `Rare errors<small>Some "1" bits bring no photon at all.</small>`; }
+      else { st.className = 'status bad'; st.innerHTML = `Frequent errors<small>Many "1" bits bring no photon at all.</small>`; }
+      $('ro').innerHTML = `<dt>Average photons per bit</dt><dd>${fmtN(m.nAvg)}</dd><dt>P(0|1) = e^(−N̄₁)</dt><dd>${fmtP(Math.exp(-m.N))}</dd><dt>BER = ½ e^(−N̄₁)</dt><dd>${fmtP(m.ber)}</dd><div class="sep"></div><dt>Bits simulated</dt><dd>${bits.toLocaleString('en-US')}</dd><dt>Errors</dt><dd>${errs.toLocaleString('en-US')}</dd><dt>Measured BER</dt><dd>${bits ? (errs ? fmtP(ber) : `0 (< ${fmtE(1 / bits)})`) : '—'}</dd><div class="sep"></div><dt>PIN receiver needs</dt><dd>≈ ${Math.round(RX.pin).toLocaleString('en-US')} /bit</dd><dt>APD receiver needs</dt><dd>≈ ${Math.round(RX.apd).toLocaleString('en-US')} /bit</dd>`;
+      setTiles([['Photons in a "1"', fmtN(m.N)], ['BER = ½e^(−N̄₁)', fmtP(m.ber), 'ray'], ['Errors / bits', `${errs.toLocaleString('en-US')} / ${bits >= 1e6 ? fmt(bits / 1e6, 1) + 'M' : bits >= 1e3 ? fmt(bits / 1e3, 0) + 'k' : bits}`, 'warm'], ['Photons per bit', fmtN(m.nAvg), 'ok']]);
+    } else {
+      st.className = 'status ok'; st.innerHTML = `Shot-noise limited<small>Variance = mean, so SNR = N̄ = ${fmt(10 * Math.log10(m.N), 1)} dB.</small>`;
+      $('ro').innerHTML = `<dt>Mean N̄ (set)</dt><dd>${fmtN(m.N)}</dd><dt>Relative spread 1/√N̄</dt><dd>${fmt(100 / Math.sqrt(m.N), 1)} %</dd><dt>SNR = N̄</dt><dd>${fmt(10 * Math.log10(m.N), 1)} dB</dd><div class="sep"></div><dt>Slots counted</dt><dd>${(s.n || 0).toLocaleString('en-US')}</dd><dt>Measured mean</dt><dd>${s.n ? fmt(s.mean, 2) : '—'}</dd><dt>Measured variance</dt><dd>${s.n > 1 ? fmt(s.vr, 2) : '—'}</dd><dt>Measured SNR = mean²/var</dt><dd>${s.n > 1 ? fmt(s.snr, 1) : '—'}</dd>`;
+      setTiles([['Mean count N̄', fmtN(m.N)], ['Measured variance', s.n > 1 ? fmt(s.vr, 2) : '—', 'warm'], ['SNR = N̄', `${fmt(10 * Math.log10(m.N), 1)} dB`, 'ok'], ['Power at 10 Gb/s', fmtW(m.P), 'ray']]);
+    }
+  }
+  function draw(t) {
+    let { w, h, dpr } = sizeCanvas(sc), ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawScene(ctx, 0, 0, w, h, cur, t, hist);
+    ({ w, h, dpr } = sizeCanvas(ca)); ctx = ca.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawSN(ctx, 0, 0, w, h, cur, t, hist.size ? stats().snr : null);
+    ({ w, h, dpr } = sizeCanvas(cb)); ctx = cb.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawPB(ctx, 0, 0, w, h, cur, t);
+  }
+  let tick = 0;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (DEMO) { simT += dt; const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, simT % DEMO_DURATION); }
+    else {
+      if (!reduced) simT += dt * SPEED;
+      addSlots(Math.round((state.mode === 'q' ? 40000 : 5000) * dt));
+      if (++tick % 8 === 0) syncStats();
+      draw(simT);
+    }
+    requestAnimationFrame(frame);
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; resetHist(); syncUI(); if (reduced) draw(simT); }); } };
+  $('nb').addEventListener('input', e => { state.N = 10 ** +e.target.value; later(); });
+  $('bReset').addEventListener('click', () => { resetHist(); syncStats(); });
+  const tabs = () => [['tC', 'c'], ['tQ', 'q']].forEach(([id, v]) => $(id).setAttribute('aria-pressed', String(state.mode === v)));
+  [['tC', 'c', 4], ['tQ', 'q', 5]].forEach(([id, v, n]) => $(id).addEventListener('click', () => { if (state.mode !== v) { state.mode = v; state.N = n; } tabs(); later(); }));
+
+  window.pcDemo = { duration: DEMO_DURATION, draw(t) { const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, t); }, model, demoState, state, syncUI, RX };
+
+  syncUI();
+  if (reduced) draw(simT);
+  if (!window.__noLoop) requestAnimationFrame(frame);
+  else if (!DEMO) draw(simT);
+})();
+</script>
+
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
