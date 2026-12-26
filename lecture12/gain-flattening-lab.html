@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WDM Gain Tilt and the Gain-Flattening Filter</title>
+<meta name="claude:search" content="An interactive optical-communication lab on WDM transmission through a chain of erbium-doped fiber amplifiers. Sixteen channels see a gain that is not flat across the band; after many amplifiers under constant output power the strong channels grow and the weak ones fade, losing OSNR. A gain-flattening filter cancels the ripple. Shows channel powers along the link, the end spectrum with ASE, and per-channel OSNR. Course teaching tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+canvas.tall { aspect-ratio: 16 / 9.5; }
+body.demo canvas.tall { aspect-ratio: 16 / 9; }
+.tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 800px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grp { display: grid; gap: 8px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>WDM Gain Tilt and the Gain-Flattening Filter</h1>
+    <p>An EDFA amplifies the whole C-band at once, but not equally: its gain peaks near 1532 nm and is a few dB lower elsewhere. One amplifier hardly matters. Fifty of them in a row, each set to keep its total output power, multiply the difference: the channels that gain more keep growing and take the power, the others fade into the ASE. A <span class="law">gain-flattening filter (GFF)</span> inside each amplifier has the inverse shape and cancels the ripple.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="Gain-flattening filter">
+      <button id="gOff" aria-pressed="true">No gain-flattening filter</button>
+      <button id="gOn" aria-pressed="false">With gain-flattening filter</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene"><canvas id="sc" class="big tall" aria-label="Channel powers along the link and the spectrum at the end"></canvas><div class="scene-bar"><div class="legend" id="legend"></div></div></div>
+      <div class="pair">
+        <div class="card scene"><canvas id="c1" class="small" aria-label="Gain of one amplifier across the band"></canvas></div>
+        <div class="card scene"><canvas id="c2" class="small" aria-label="OSNR of each channel at the end"></canvas></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Link</p>
+        <div class="grp">
+          <div class="ctl"><label for="n">Number of amplifiers <output id="nOut"></output></label><input id="n" type="range" min="1" max="40" step="1" value="10"></div>
+          <div class="ctl"><label for="span">Span loss (= average gain) <output id="spanOut"></output></label><input id="span" type="range" min="10" max="30" step="0.5" value="20"></div>
+          <div class="ctl"><label for="p0">Launch power per channel <output id="p0Out"></output></label><input id="p0" type="range" min="-10" max="5" step="0.5" value="0"></div>
+        </div>
+        <p class="section-title" style="margin-top:14px">Amplifier</p>
+        <div class="grp">
+          <div class="ctl"><label for="rip">Gain ripple across the band <output id="ripOut"></output></label><input id="rip" type="range" min="0" max="6" step="0.1" value="3"></div>
+          <div class="ctl"><label for="nf">Noise figure <output id="nfOut"></output></label><input id="nf" type="range" min="3" max="8" step="0.1" value="5"></div>
+        </div>
+      </div>
+      <div class="card"><p class="section-title">Readouts</p><div class="status" id="status"></div><dl class="readouts" id="ro"></dl></div>
+    </div>
+  </div>
+  <p class="note">16 channels from 1530 to 1560 nm (2 nm apart). Each span loses the same in every channel; each amplifier has the span loss as its average gain plus a ripple of the chosen peak-to-peak size (illustrative EDFA shape, highest at 1532 nm), and keeps its total output power at 16 × the launch power (automatic power control), so the channels share the power. GFF: inverse shape; each filter leaves its own small error of ±0.2 dB (a different ripple in each amplifier, so the errors add only partly). ASE added at each amplifier, P_ASE = F_n hν Δf (G_λ − 1), Δf = 10 GHz, carried by the later gains; OSNR in Δf, Q = √OSNR, so Q = 6 needs 15.6 dB (Lecture 12 conventions). Gain saturation dynamics, spectral hole burning and nonlinear effects are ignored.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  // ---------- shared Lecture 13 helpers ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const HNU = 1.282e-19;
+  const dB = x => 10 * Math.log10(x), lin = d => 10 ** (d / 10), mW = d => 1e-3 * lin(d);
+  const berQ = Q => 0.5 * erfc(Q / Math.SQRT2);
+  const fmtP = p => p >= 0.01 ? fmt(p, 3) : p < 1e-300 ? '0' : p < 1e-40 ? '< 10⁻⁴⁰' : fmtE(p);
+  const fmtD = v => `${v > 0.05 ? '+' : ''}${fmt(v, 1)} dBm`;
+  const okCol = (pal, b) => b <= 1.0001e-9 ? pal.ok : pal.ray;
+  const powLabel = v => v === 0 ? '1' : `10${sup(v)}`;
+  const berTxt = b => fmtP(b).startsWith('<') ? `BER ${fmtP(b)}` : `BER = ${fmtP(b)}`;
+  function panel(ctx, X, Y, W, H, title, o = {}) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(19, W / 28));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    if (title) { ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(title, fs * 0.7, fs * 0.55); }
+    return { pal, fs };
+  }
+  function note(ctx, text, W, fs, pal) { ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText(text, W - fs * 0.8, fs * 0.65); }
+  function line(ctx, pts, sx, sy, col, w, dash) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1]))); ctx.stroke(); ctx.setLineDash([]); }
+  function clipTo(ctx, B) { ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip(); }
+  function dot(ctx, x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill(); }
+  const ctx2 = cv => { const { w, h, dpr } = sizeCanvas(cv), c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, w, h]; };
+  function capAt(CAPS, t) { return CAPS.find(cc => t >= cc[0] && t < cc[1]) || CAPS[CAPS.length - 1]; }
+  // demo frame: left work area (64%) split into a main band and two lower panels; right text column
+  function demoFrame(ctx, W, H, mainFrac, drawMain, drawL, drawR, panelArgs) {
+    const pal = LIGHT; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const sw = Math.round(W * 0.64), pad = W * 0.012, h1 = Math.round(H * mainFrac), fsS = W / 100;
+    drawMain(0, 0, sw, h1, W / 88);
+    const ry = h1 + pad, rh = H - ry, bw = (sw - pad) / 2;
+    if (drawL) drawL(0, ry, bw, rh, fsS);
+    if (drawR) drawR(bw + pad, ry, bw, rh, fsS);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, h1 + pad / 2); ctx.lineTo(sw, h1 + pad / 2); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 2.6, pw = W - px - pad * 2.6;
+    demoPanel(ctx, W, H, px, pw, ...panelArgs, pal);
+  }
+
+
+  // ---------- physics ----------
+  const NCH = 16, LAM = Array.from({ length: NCH }, (_, i) => 1530 + 2 * i);
+  const gs = (l, c, w) => Math.exp(-(((l - c) / w) ** 2));
+  const rawShape = l => 1.0 * gs(l, 1532, 4.5) + 0.6 * gs(l, 1554, 11);
+  const fine = []; for (let l = 1528; l <= 1562; l += 0.25) fine.push(l);
+  const rmin = Math.min(...fine.map(rawShape)), rmax = Math.max(...fine.map(rawShape));
+  const shape = l => (rawShape(l) - (rmin + rmax) / 2) / (rmax - rmin);        // −0.5 .. 0.5
+  const PH = (() => { let r = 11; return Array.from({ length: 60 }, () => { r = (r * 16807) % 2147483647; return 2 * PI * r / 2147483647; }); })();
+  const resid = (l, i = 0) => 0.2 * Math.sin(2 * PI * (l - 1529) / (8 + 3 * Math.sin(PH[i] * 1.7)) + PH[i]);
+  const ampDev = (st, l, i = 0) => st.gff ? resid(l, i) : st.rip * shape(l);           // dB deviation from the mean gain
+  function link(st) {
+    const P0 = mW(st.p0), Fn = lin(st.nf), Ptot = NCH * P0, df = 10e9;
+    let P = LAM.map(() => P0), A = LAM.map(() => 0);
+    const hist = [P.map(p => dB(p / 1e-3))];
+    for (let i = 0; i < st.n; i++) {
+      // span loss then amplifier
+      const G = LAM.map(l => lin(st.span + ampDev(st, l, i)));
+      let Pin = P.map(p => p / lin(st.span)), Ain = A.map(a => a / lin(st.span));
+      let Pout = Pin.map((p, k) => p * G[k]), Aout = Ain.map((a, k) => a * G[k] + Fn * HNU * df * (G[k] - 1));
+      const c = Ptot / Pout.reduce((a, b) => a + b, 0);   // power control
+      P = Pout.map(p => p * c); A = Aout.map(a => a * c);
+      hist.push(P.map(p => dB(p / 1e-3)));
+    }
+    const osnr = P.map((p, k) => p / A[k]);
+    const pd = P.map(p => dB(p / 1e-3)), od = osnr.map(dB);
+    return { hist, P, A, pd, od, spread: Math.max(...pd) - Math.min(...pd), minO: Math.min(...od), maxO: Math.max(...od), nBad: od.filter(o => o < dB(36)).length };
+  }
+  function model(st) { return { ...st, k: link(st), flat: link({ ...st, gff: true }) }; }
+  const chCol = k => `hsl(${220 - 220 * k / (NCH - 1)}, 70%, ${42 + 6 * Math.sin(k)}%)`;
+
+  // ---------- views ----------
+  function drawMainView(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, '', { fontSize: o.fontSize || Math.max(13, Math.min(20, W / 54)) });
+    const k = m.k, half = W * 0.52;
+    // left: channel power along the link
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.05}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('Power of each channel along the link', fs * 0.6, fs * 0.5);
+    const allp = k.hist.flat(), top = Math.ceil((Math.max(...allp, m.p0 + 3) + 2) / 5) * 5, bot = Math.min(m.p0 - 15, Math.floor((Math.min(...allp) - 2) / 5) * 5);
+    const B = { x0: fs * 4.2, x1: half - fs * 1.5, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const ax = axes(ctx, B, [0, Math.max(m.n, 1)], [Math.max(bot, top - 60), top], pal, fs, 'after amplifier number', 'channel power (dBm)', H, { xStep: niceStep(Math.max(m.n, 1), 5), yStep: niceStep(top - Math.max(bot, top - 60), 6) });
+    clipTo(ctx, B);
+    for (let c = 0; c < NCH; c++) line(ctx, k.hist.map((h, i) => [i, h[c]]), ax.sx, ax.sy, chCol(c), fs * 0.14);
+    line(ctx, [[0, m.p0], [m.n, m.p0]], ax.sx, ax.sy, pal.muted, 1.5, [6, 5]);
+    ctx.restore();
+    // right: end spectrum
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.05}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(`Spectrum after amplifier ${m.n}`, half + fs * 0.6, fs * 0.5);
+    ctx.save(); ctx.translate(half, 0);
+    const C = { x0: fs * 4.2, x1: W - half - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const aseD = k.A.map(a => dB(a * 1.25 / 1e-3));  // ASE in 0.1 nm (12.5 GHz) from 10 GHz value
+    const stop = Math.ceil((Math.max(...k.pd) + 4) / 10) * 10, sbot = stop - 60;
+    const a2 = axes(ctx, C, [1527, 1563], [sbot, stop], pal, fs, 'wavelength (nm)', 'dBm (ASE per 0.1 nm)', H, { xStep: 10, yStep: 10 });
+    clipTo(ctx, C);
+    const ase = []; for (let l = 1527; l <= 1563; l += 0.5) { const j = Math.max(0, Math.min(NCH - 1, (l - 1530) / 2)); const j0 = Math.floor(j), j1 = Math.min(NCH - 1, j0 + 1), f = j - j0; ase.push([l, aseD[j0] * (1 - f) + aseD[j1] * f]); }
+    ctx.fillStyle = pal.warm; ctx.globalAlpha = 0.15; ctx.beginPath(); ctx.moveTo(a2.sx(1527), a2.sy(sbot)); ase.forEach(p => ctx.lineTo(a2.sx(p[0]), a2.sy(p[1]))); ctx.lineTo(a2.sx(1563), a2.sy(sbot)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    line(ctx, ase, a2.sx, a2.sy, pal.warm, fs * 0.15);
+    for (let c = 0; c < NCH; c++) { ctx.strokeStyle = chCol(c); ctx.lineWidth = fs * 0.32; ctx.beginPath(); ctx.moveTo(a2.sx(LAM[c]), a2.sy(sbot)); ctx.lineTo(a2.sx(LAM[c]), a2.sy(k.pd[c])); ctx.stroke(); }
+    line(ctx, [[1527, m.p0], [1563, m.p0]], a2.sx, a2.sy, pal.muted, 1.5, [6, 5]);
+    ctx.restore();
+    label(ctx, `spread ${fmt(k.spread, 1)} dB`, C.x1 - fs * 0.3, C.y0 + fs * 0.3, 'right', 'top', k.spread > 6 ? pal.ray : pal.ok, `700 ${fs * 0.95}px ${getFont()}`, pal);
+    ctx.restore();
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(half, fs); ctx.lineTo(half, H - fs); ctx.stroke();
+    ctx.restore();
+  }
+  function drawGainShape(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'Gain of one amplifier across the band', o);
+    const B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const r = Math.max(m.rip, 1) * 0.7 + 0.6;
+    const ax = axes(ctx, B, [1528, 1562], [-r, r], pal, fs, 'wavelength (nm)', 'gain − average (dB)', H, { xStep: 10, yStep: niceStep(2 * r, 4) });
+    clipTo(ctx, B);
+    const edfa = fine.map(l => [l, m.rip * shape(l)]);
+    line(ctx, [[1528, 0], [1562, 0]], ax.sx, ax.sy, pal.muted, 1.2);
+    line(ctx, edfa, ax.sx, ax.sy, pal.warm, fs * 0.2, m.gff ? [6, 4] : []);
+    if (m.gff) { line(ctx, fine.map(l => [l, -m.rip * shape(l) + resid(l)]), ax.sx, ax.sy, pal.muted, fs * 0.15, [3, 4]); line(ctx, fine.map(l => [l, resid(l)]), ax.sx, ax.sy, pal.accent, fs * 0.22); }
+    LAM.forEach((l, c) => dot(ctx, ax.sx(l), ax.sy(ampDev(m, l)), fs * 0.28, chCol(c)));
+    ctx.restore();
+    note(ctx, m.gff ? 'blue: EDFA + filter' : '', W, fs, pal);
+    ctx.restore();
+  }
+  function drawOsnr(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'OSNR of each channel at the end', o);
+    const k = m.k, B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const top = Math.max(30, Math.ceil((k.maxO + 3) / 5) * 5), bot = Math.min(0, Math.floor((k.minO - 2) / 5) * 5);
+    const ax = axes(ctx, B, [1528, 1562], [bot, top], pal, fs, 'wavelength (nm)', 'OSNR in Δf (dB)', H, { xStep: 10, yStep: niceStep(top - bot, 5) });
+    const thr = dB(36);
+    clipTo(ctx, B);
+    ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.08; ctx.fillRect(B.x0, ax.sy(thr), B.x1 - B.x0, B.y1 - ax.sy(thr)); ctx.globalAlpha = 1;
+    const bw = (ax.sx(1531) - ax.sx(1530)) * 1.3;
+    LAM.forEach((l, c) => { const v = k.od[c]; ctx.fillStyle = v < thr ? pal.ray : chCol(c); ctx.fillRect(ax.sx(l) - bw / 2, ax.sy(v), bw, ax.sy(bot) - ax.sy(v)); });
+    line(ctx, [[1528, thr], [1562, thr]], ax.sx, ax.sy, pal.ray, 1.5, [6, 5]);
+    ctx.restore();
+    label(ctx, 'Q = 6 needs 15.6 dB', B.x1 - fs * 0.3, ax.sy(thr) - fs * 0.25, 'right', 'bottom', pal.ray, `700 ${fs * 0.78}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation ----------
+  const DEMO_DURATION = 64;
+  const CAPS = [
+    [0, 10, 'One amplifier: hardly a problem', 'Sixteen channels at 0 dBm through one 20 dB span and one EDFA. Its gain is 3 dB higher at 1532 nm than at the band edges, so after one amplifier the channels differ by about 3 dB.'],
+    [10, 24, 'Many amplifiers: the ripple adds up', 'Each amplifier keeps its total output power. The channels near the gain peak grow by a little at every stage; the others lose the same power. After 20 amplifiers the spread is tens of dB.'],
+    [24, 34, 'The weak channels drown in ASE', 'A faded channel still collects the full ASE of every amplifier, so its OSNR collapses. Half of the band falls below the 15.6 dB needed for Q = 6, while the strong channels carry most of the power.'],
+    [34, 48, 'The gain-flattening filter', 'Put a filter with the inverse shape inside each amplifier. Gain and filter together are flat to ±0.2 dB. Each filter’s small error is different, so they add only partly: after 20 amplifiers the channels stay within a couple of dB and every channel keeps its OSNR.'],
+    [48, 64, 'Now only ASE limits the reach', 'With the filter the channels stay together, and the OSNR falls slowly and about equally for all of them as amplifiers are added, the same 10·log N law as for a single channel. Long links also re-balance the channels every few spans with a dynamic gain equalizer.'],
+  ];
+  function demoState(t) {
+    const st = { gff: false, n: 1, span: 20, p0: 0, rip: 3, nf: 5 };
+    if (t < 10) return st;
+    if (t < 24) { st.n = Math.max(1, Math.round(1 + 19 * ease(Math.min(1, (t - 11) / 11)))); return st; }
+    st.n = 20; if (t < 34) return st;
+    st.gff = true; if (t < 48) return st;
+    st.n = Math.round(20 + 20 * ease(Math.min(1, (t - 49) / 10))); return st;
+  }
+  function drawDemo(ctx, W, H, t) {
+    const st = demoState(t), m = model(st), k = m.k, cap = capAt(CAPS, t);
+    const rows = [['Amplifiers', `${m.n} × ${fmt(m.span, 0)} dB spans`], ['Gain ripple', m.gff ? '±0.2 dB with GFF' : `${fmt(m.rip, 1)} dB peak-to-peak`], ['Channel spread', `${fmt(k.spread, 1)} dB`], ['OSNR worst / best', `${fmt(k.minO, 1)} / ${fmt(k.maxO, 1)} dB`], ['Channels below Q = 6', `${k.nBad} of 16`]];
+    demoFrame(ctx, W, H, 0.56,
+      (x, y, w, h, fs) => drawMainView(ctx, x, y, w, h, m, { fontSize: fs }),
+      (x, y, w, h, fs) => drawGainShape(ctx, x, y, w, h, m, { fontSize: fs }),
+      (x, y, w, h, fs) => drawOsnr(ctx, x, y, w, h, m, { fontSize: fs }),
+      ['WDM gain tilt', ['total output power held constant', 'GFF = inverse of the gain shape'], rows, null, cap, '16 channels 1530–1560 nm, 0 dBm each, F_n 5 dB, Δf 10 GHz.']);
+  }
+
+  // ---------- app ----------
+  const sc = $('sc'), c1 = $('c1'), c2 = $('c2');
+  const state = { gff: false, n: 10, span: 20, p0: 0, rip: 3, nf: 5 };
+  let cur;
+  const ro = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const SL = [['n', v => String(v)], ['span', v => `${fmt(v, 1)} dB`], ['p0', fmtD], ['rip', v => `${fmt(v, 1)} dB`], ['nf', v => `${fmt(v, 1)} dB`]];
+  function syncUI() {
+    const m = cur = model(state), k = m.k;
+    $('gOff').setAttribute('aria-pressed', String(!state.gff)); $('gOn').setAttribute('aria-pressed', String(state.gff));
+    for (const [id, f] of SL) { $(id).value = state[id]; $(id + 'Out').textContent = f(state[id]); }
+    $('legend').innerHTML = '<span><i style="background:linear-gradient(90deg,hsl(220,70%,45%),hsl(110,70%,40%),hsl(0,70%,45%))"></i>channels 1530 → 1560 nm</span><span><i style="background:var(--warm)"></i>ASE</span><span><i style="background:var(--muted)"></i>launch power</span>';
+    $('ro').innerHTML = ro('Channel spread', `${fmt(k.spread, 2)} dB`) + ro('Strongest / weakest', `${fmtD(Math.max(...k.pd))} / ${fmtD(Math.min(...k.pd))}`) + ro('OSNR worst', `${fmt(k.minO, 2)} dB`) + ro('OSNR best', `${fmt(k.maxO, 2)} dB`) + ro('Below Q = 6', `${k.nBad} of 16`) + ro(state.gff ? 'Spread without GFF' : 'Spread with GFF', `${fmt((state.gff ? link({ ...state, gff: false }) : m.flat).spread, 1)} dB`);
+    const s = $('status');
+    if (k.nBad) { s.className = 'status hot'; s.innerHTML = `${k.nBad} of 16 channels fail<small>Their OSNR is below 15.6 dB (Q = 6).</small>`; } else { s.className = 'status ok'; s.innerHTML = `All 16 channels pass<small>Worst OSNR ${fmt(k.minO, 1)} dB.</small>`; }
+    setTiles([['Channel spread', `${fmt(k.spread, 1)} dB`, k.spread > 6 ? 'ray' : 'ok'], ['Worst OSNR', `${fmt(k.minO, 1)} dB`, k.minO < dB(36) ? 'ray' : 'ok'], ['Best OSNR', `${fmt(k.maxO, 1)} dB`], ['Channels failing', `${k.nBad} / 16`, k.nBad ? 'ray' : 'ok']]);
+    draw();
+  }
+  function draw() {
+    if (DEMO) return;
+    const m = cur;
+    let [c, w, h] = ctx2(sc); drawMainView(c, 0, 0, w, h, m);
+    [c, w, h] = ctx2(c1); drawGainShape(c, 0, 0, w, h, m);
+    [c, w, h] = ctx2(c2); drawOsnr(c, 0, 0, w, h, m);
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); }); } };
+  for (const [id] of SL) $(id).addEventListener('input', e => { state[id] = +e.target.value; later(); });
+  $('gOff').addEventListener('click', () => { state.gff = false; later(); }); $('gOn').addEventListener('click', () => { state.gff = true; later(); });
+  window.addEventListener('resize', () => draw());
+  window.gffDemo = { duration: DEMO_DURATION, draw(t) { const [c, w, h] = ctx2(sc); drawDemo(c, w, h, t); }, model, state, syncUI };
+  syncUI();
+  if (DEMO && !window.__noLoop) { const t0 = performance.now(); const loop = now => { window.gffDemo.draw(((now - t0) / 1000) % DEMO_DURATION); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  if (document.fonts) document.fonts.ready.then(() => { if (!DEMO) draw(); });
+})();
+</script>
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>

@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designing a Long-Haul Amplifier Chain</title>
+<meta name="claude:search" content="An interactive optical-communication lab for designing a long-haul link with many in-line optical amplifiers. A level diagram shows the signal sawtooth and accumulated ASE noise, a bar splits the noise at the receiver by amplifier, and charts show OSNR against the number of amplifiers, a faulty-amplifier case and mixed fiber spans. Course teaching tool for amplifier chains, OSNR and BER.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: link strip + level diagram + ASE-by-amplifier bar on top, tab chart and "what can be done" chart below, instrument column on the right */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+canvas.tall { aspect-ratio: 16 / 10; }
+body.demo canvas.tall { aspect-ratio: 16 / 9; }
+.tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grp { display: grid; gap: 8px; }
+body.t-mixed .not-mixed, body:not(.t-fault) .only-fault, body:not(.t-mixed) .only-mixed { display: none; }
+button.wide { width: 100%; font-size: 1.05rem; padding: 10px 14px; margin-top: 6px; }
+body.t-fault canvas#sc, body.t-mixed canvas#sc { cursor: pointer; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Designing a Long-Haul Amplifier Chain</h1>
+    <p>A long link is cut into N spans, each followed by an amplifier whose gain cancels the span loss, <span class="law">G = exp(αL/N)</span>. The signal arrives with the launched power, but every amplifier adds its own noise, and the noise reaches the receiver too. <span class="law">OSNR = P_in / [N·F_n·hν·Δf·(G − 1)] = P_in·ln G / [αL·F_n·hν·Δf·(G − 1)]</span>: ASE grows only like N but like G − 1, which is exponential in the span length. So many weak amplifiers beat a few strong ones, and money decides how many.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="View">
+      <button id="tD" aria-pressed="true">Design</button>
+      <button id="tF" aria-pressed="false">Faulty amplifier</button>
+      <button id="tM" aria-pressed="false">Mixed spans</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene">
+        <canvas id="sc" class="big tall" aria-label="The amplified link: signal and accumulated amplifier noise in dBm along the link, and a bar showing how much of the noise at the receiver comes from each amplifier"></canvas>
+        <div class="scene-bar">
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card scene"><canvas id="c1" class="small" aria-label="OSNR against the number of amplifiers, or BER against the position of the faulty amplifier, or the loss of each span"></canvas></div>
+        <div class="card scene"><canvas id="c2" class="small" aria-label="What can be done: OSNR gained by each design change"></canvas></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Link</p>
+        <div class="grp">
+          <div class="ctl not-mixed"><label for="ltot">Total length <output id="ltotOut"></output></label><input id="ltot" type="range" min="500" max="6000" step="50" value="3000"></div>
+          <div class="ctl not-mixed"><label for="nn">Number of amplifiers N <output id="nnOut"></output></label><input id="nn" type="range" min="10" max="100" step="1" value="30"></div>
+          <div class="ctl not-mixed"><label for="alp">Fiber loss <output id="alpOut"></output></label><input id="alp" type="range" min="0.15" max="0.35" step="0.005" value="0.2"></div>
+          <div class="ctl only-mixed"><label for="dcf">DCF loss <output id="dcfOut"></output></label><input id="dcf" type="range" min="0.3" max="1.5" step="0.05" value="1"><span class="hint">40 spans of 30 km. Click a span on the picture to swap fiber types.</span><button class="wide" id="bShuf">Move the DCF spans to random places</button></div>
+          <div class="ctl"><label for="pin">Launch power <output id="pinOut"></output></label><input id="pin" type="range" min="-5" max="15" step="0.01" value="4.77"></div>
+        </div>
+        <p class="section-title" style="margin-top:14px">Amplifiers and receiver</p>
+        <div class="grp">
+          <div class="ctl"><label for="nf">Noise figure F_n <output id="nfOut"></output></label><input id="nf" type="range" min="3" max="9" step="0.1" value="6"></div>
+          <div class="ctl"><label for="df">Optical bandwidth Δf <output id="dfOut"></output></label><input id="df" type="range" min="10" max="100" step="1" value="40"></div>
+          <div class="ctl not-mixed"><label for="goff">Gain − span loss <output id="goffOut"></output></label><input id="goff" type="range" min="-2" max="2" step="0.1" value="0"><span class="hint">0: each amplifier exactly cancels its span.</span></div>
+          <div class="ctl"><label for="lim">Launch-power limit <output id="limOut"></output></label><input id="lim" type="range" min="0" max="20" step="0.5" value="10"></div>
+        </div>
+        <div class="grp only-fault" style="margin-top:14px">
+          <p class="section-title" style="margin:0">Fault</p>
+          <div class="ctl"><label for="fk">Faulty amplifier <output id="fkOut"></output></label><input id="fk" type="range" min="1" max="30" step="1" value="20"><span class="hint">Or click an amplifier on the picture.</span></div>
+          <div class="ctl"><label for="fd">Gain lost <output id="fdOut"></output></label><input id="fd" type="range" min="0" max="20" step="0.5" value="10"></div>
+        </div>
+      </div>
+      <div class="card">
+        <p class="section-title">Readouts</p>
+        <div class="status" id="status"></div>
+        <dl class="readouts" id="ro"></dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Each amplifier adds P_ASE = F_n·hν·Δf·(G − 1) (both polarizations, notes eq. 6.69) at its output. The noise of amplifier i reaches the receiver multiplied by every span loss and gain after it; when every gain equals its span loss that factor is 1, and the ASE simply adds up (slides 31–32, notes eq. 6.70). The last amplifier sits just before the receiver. ASE noise dominates: Q = √OSNR and BER = ½ erfc(Q/√2) (slide 12); the TA solution uses the approximation e^(−Q²/2)/(Q√(2π)) and rounds Q, so its BER values are slightly larger (1.3·10⁻¹² vs 9.6·10⁻¹³ at N = 30). Default numbers are the TA class exercise 13 exam problems: 3000 km, 3 mW, 40 Gb/s (Δf = 40 GHz), 0.2 dB/km, F_n = 6 dB; and 40 spans of 30 km with DCF in spans 10, 20, 30, 40 (1 dB/km), n_sp = 2, Δf = 25 GHz, 3 dBm. Nonlinear effects, dispersion and ASE-induced timing jitter (notes 6.4.3) are not modelled; the launch limit is only marked.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+
+  // ---------- physics ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const HNU = 1.28e-19;                 // J, the TA's value at 1.55 µm
+  const dB = x => 10 * Math.log10(x), lin = d => 10 ** (d / 10), mW = d => 1e-3 * lin(d);
+  const berQ = Q => 0.5 * erfc(Q / Math.SQRT2);
+  const OSNR_T = 36;                     // Q = 6 → BER 1e-9
+
+  // spans: [{len km, loss dB, gain dB, dcf}]
+  function link(spans, pin, nfDb, dfGHz) {
+    const F = lin(nfDb), df = dfGHz * 1e9, n = spans.length;
+    const contrib = new Array(n).fill(0);
+    // net gain from the output of amplifier i to the receiver
+    let after = 1;
+    for (let i = n - 1; i >= 0; i--) {
+      const G = lin(spans[i].gain);
+      contrib[i] = F * HNU * df * Math.max(0, G - 1) * after;
+      after *= lin(spans[i].gain - spans[i].loss);
+    }
+    // walk along the link for the level diagram
+    const pts = []; let x = 0, s = pin, a = 0;          // a: total ASE (W)
+    pts.push([0, s, a]);
+    for (let i = 0; i < n; i++) {
+      const sp = spans[i], L = lin(-sp.loss), G = lin(sp.gain);
+      x += sp.len; s -= sp.loss; a *= L; pts.push([x, s, a]);
+      s += sp.gain; a = a * G + F * HNU * df * Math.max(0, G - 1); pts.push([x, s, a]);
+    }
+    const aseTot = contrib.reduce((p, q) => p + q, 0), prx = s;
+    const osnr = mW(prx) / aseTot, Q = Math.sqrt(osnr);
+    const maxOut = Math.max(pin, ...pts.filter((_, j) => j % 2 === 0).map(p => p[1]));
+    return { spans, pts, contrib, aseTot, prx, osnr, Q, ber: berQ(Q), maxOut, F, dfHz: df };
+  }
+  function uniformSpans(st, k = 0, depth = 0) {
+    const n = st.N, len = st.L / n, loss = st.alp * len, out = [];
+    for (let i = 1; i <= n; i++) out.push({ len, loss, gain: loss + st.goff - (i === k ? depth : 0), dcf: false });
+    return out;
+  }
+  function mixedSpans(st) {
+    const out = [];
+    for (let i = 1; i <= 40; i++) { const d = st.dcfSet.includes(i), loss = 30 * (d ? st.dcf : 0.2); out.push({ len: 30, loss, gain: loss, dcf: d }); }
+    return out;
+  }
+  const osnrN = (st, N) => link(uniformSpans({ ...st, N }), st.pin, st.nf, st.df).osnr;
+  function minN(st) { for (let N = 1; N <= 400; N++) if (osnrN(st, N) >= OSNR_T) return N; return null; }
+  function model(st) {
+    const tab = st.tab;
+    let spans;
+    if (tab === 'mixed') spans = mixedSpans(st);
+    else if (tab === 'fault') spans = uniformSpans(st, Math.min(st.fk, st.N), st.fd);
+    else spans = uniformSpans(st);
+    const r = link(spans, st.pin, st.nf, st.df);
+    const ref = tab === 'fault' ? link(uniformSpans(st), st.pin, st.nf, st.df) : null;
+    return { ...st, ...r, ref, Ltot: spans.reduce((p, q) => p + q.len, 0), nMin: tab === 'mixed' ? null : minN(st) };
+  }
+
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  const fmtP = p => p >= 0.01 ? fmt(p, 3) : p < 1e-300 ? '0' : p < 1e-40 ? '< 10⁻⁴⁰' : fmtE(p);
+  const fO = v => v >= 100 ? fmt(v, 0) : v >= 1 ? fmt(v, 1) : v.toPrecision(2);
+  const fmtD = v => `${v > 0.05 ? '+' : ''}${fmt(v, 1)} dBm`;
+  const okCol = (pal, b) => b <= 1.0001e-9 ? pal.ok : pal.ray;
+  const powLabel = v => v === 0 ? '1' : `10${sup(v)}`;
+  const ampCol = (pal, i, n, sp) => sp.dcf ? pal.ray : `hsl(${34 - 14 * i / Math.max(1, n - 1)}, ${85}%, ${62 - 30 * i / Math.max(1, n - 1)}%)`;
+
+  // ---------- main scene ----------
+  const hit = {};
+  function drawScene(ctx, X, Y, W, H, m, o = {}) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(20, W / 54));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const n = m.spans.length, Lt = m.Ltot;
+    const barH = fs * 2.0, B = { x0: fs * 4.4, x1: W - fs * 10.5, y0: fs * 4.6, y1: H - fs * 7.4 };
+    // y range
+    const sig = m.pts.map(p => p[1]), ase = m.pts.filter(p => p[2] > 0).map(p => dB(p[2] / 1e-3));
+    let top = Math.min(Math.max(m.lim, ...sig, ...ase) + 4, Math.max(m.lim, ...sig) + 40), bot = Math.min(...sig, ...ase) - 4;
+    bot = Math.max(bot, top - 80);
+    top = Math.ceil(top / 5) * 5; bot = Math.floor(bot / 5) * 5;
+    const yr = [bot, top];
+    const { sx, sy } = axes(ctx, B, [0, Lt], yr, pal, fs, '', 'power (dBm)', H, { yStep: top - bot > 50 ? 10 : 5, xf: v => String(+v.toFixed(0)) });
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.9}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('distance (km)', (B.x0 + B.x1) / 2, B.y1 + fs * 1.45);
+    hit.box = { x0: B.x0, x1: B.x1, Lt, n, spans: m.spans, ys: fs * 2.9, fs };
+    // title
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.08}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(o.title || '', fs * 0.6, fs * 0.4);
+    // link strip
+    const ys = fs * 2.9;
+    let x = 0;
+    for (let i = 0; i < n; i++) {
+      const sp = m.spans[i], xa = sx(x), xb = sx(x + sp.len);
+      ctx.strokeStyle = sp.dcf ? pal.ray : pal.muted; ctx.lineWidth = fs * (sp.dcf ? 0.42 : 0.28);
+      ctx.beginPath(); ctx.moveTo(xa, ys); ctx.lineTo(xb, ys); ctx.stroke();
+      x += sp.len;
+      const fault = m.tab === 'fault' && i + 1 === Math.min(m.fk, m.N), tw = Math.min(fs * 0.9, (B.x1 - B.x0) / n * 0.48);
+      ctx.fillStyle = fault ? pal.ray : (m.tab === 'mixed' && sp.dcf ? pal.ray : pal.warm);
+      ctx.beginPath(); ctx.moveTo(xb - tw * 1.1, ys - tw * 0.8); ctx.lineTo(xb + tw * 0.2, ys); ctx.lineTo(xb - tw * 1.1, ys + tw * 0.8); ctx.closePath(); ctx.fill();
+      if (fault) { ctx.strokeStyle = pal.ray; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(xb - tw * 0.45, ys, tw * 1.6, 0, 2 * PI); ctx.stroke(); label(ctx, `amp ${i + 1}: −${fmt(m.fd, 1)} dB`, xb, ys + tw * 1.8, 'center', 'top', pal.ray, `700 ${fs * 0.8}px ${getFont()}`, pal); }
+    }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.8}px ${getFont()}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'right'; ctx.fillText('Tx', B.x0 - fs * 0.4, ys);
+    ctx.textAlign = 'left'; ctx.fillText('Rx', B.x1 + fs * 1.0, ys);
+    // plot
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    if (m.lim < top) { ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.1; ctx.fillRect(B.x0, B.y0, B.x1 - B.x0, sy(m.lim) - B.y0); ctx.globalAlpha = 1; ctx.strokeStyle = pal.ray; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(B.x0, sy(m.lim)); ctx.lineTo(B.x1, sy(m.lim)); ctx.stroke(); ctx.setLineDash([]); }
+    if (m.ref) { ctx.strokeStyle = pal.accent; ctx.globalAlpha = 0.3; ctx.lineWidth = fs * 0.14; ctx.setLineDash([5, 5]); ctx.beginPath(); m.ref.pts.forEach((p, j) => j ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1]))); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+    // ASE (only where it exists)
+    ctx.strokeStyle = pal.warm; ctx.lineWidth = fs * 0.22; ctx.lineJoin = 'round'; ctx.beginPath(); let started = false;
+    for (const p of m.pts) { if (p[2] <= 0) continue; const y = sy(dB(p[2] / 1e-3)); started ? ctx.lineTo(sx(p[0]), y) : (ctx.moveTo(sx(p[0]), y), started = true); }
+    ctx.stroke();
+    ctx.strokeStyle = pal.accent; ctx.lineWidth = fs * 0.22; ctx.beginPath();
+    m.pts.forEach((p, j) => j ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1])));
+    ctx.stroke();
+    ctx.restore();
+    if (m.lim < top) label(ctx, `launch limit ${fmtD(m.lim)}`, B.x1 - fs * 0.4, sy(m.lim) - fs * 0.3, 'right', 'bottom', pal.ray, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    label(ctx, 'signal', sx(Lt * 0.02), sy(m.pin) - fs * 0.4, 'left', 'bottom', pal.accent, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    const a1 = m.pts.find(p => p[2] > 0);
+    if (a1) label(ctx, 'accumulated ASE', sx(Math.min(Lt * 0.12, a1[0] + Lt * 0.02)), sy(dB(a1[2] / 1e-3)) + fs * 0.5, 'left', 'top', pal.warm, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    // OSNR arrow
+    const xa2 = B.x1 + fs * 1.3, ya = sy(m.prx), yb = sy(dB(m.aseTot / 1e-3)), col = okCol(pal, m.ber);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(xa2, ya); ctx.lineTo(xa2, yb); ctx.stroke();
+    for (const [y, d] of [[ya, 1], [yb, -1]]) { ctx.beginPath(); ctx.moveTo(xa2, y); ctx.lineTo(xa2 - fs * 0.4, y + d * fs * 0.7); ctx.lineTo(xa2 + fs * 0.4, y + d * fs * 0.7); ctx.closePath(); ctx.fill(); }
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.fillText('OSNR', xa2 + fs * 0.6, (ya + yb) / 2 - fs * 0.2);
+    ctx.textBaseline = 'top'; ctx.font = `600 ${fs * 1.35}px ${monoFont()}`; ctx.fillText(`${fmt(dB(m.osnr), 1)} dB`, xa2 + fs * 0.6, (ya + yb) / 2);
+    ctx.font = `${fs * 0.8}px ${monoFont()}`; ctx.fillStyle = pal.muted; ctx.fillText(`= ${m.osnr >= 100 ? fmt(m.osnr, 0) : m.osnr >= 1 ? fmt(m.osnr, 1) : m.osnr.toPrecision(2)}`, xa2 + fs * 0.6, (ya + yb) / 2 + fs * 1.6);
+    // ASE by amplifier: stacked bar
+    const by0 = H - fs * 3.9, bx0 = B.x0, bx1 = B.x1;
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.88}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('ASE at the receiver, by the amplifier that made it', bx0, by0 - fs * 0.3);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.78}px ${getFont()}`; ctx.textAlign = 'right';
+    ctx.fillText(`amplifier 1  →  amplifier ${n}`, bx1, by0 - fs * 0.3);
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      const w = (bx1 - bx0) * m.contrib[i] / m.aseTot, xs0 = bx0 + (bx1 - bx0) * acc / m.aseTot;
+      ctx.fillStyle = ampCol(pal, i, n, m.tab === 'mixed' ? m.spans[i] : { dcf: false });
+      if (m.tab === 'fault' && i + 1 === Math.min(m.fk, m.N)) ctx.fillStyle = pal.ray;
+      ctx.fillRect(xs0, by0, Math.max(0, w), barH);
+      if (w > 2.5) { ctx.strokeStyle = pal.bg; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xs0 + w, by0); ctx.lineTo(xs0 + w, by0 + barH); ctx.stroke(); }
+      acc += m.contrib[i];
+    }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(bx0, by0, bx1 - bx0, barH);
+    // bar annotation
+    let note = '';
+    if (m.tab === 'mixed') { const d = m.contrib.filter((_, i) => m.spans[i].dcf).reduce((p, q) => p + q, 0); note = `${m.spans.filter(s => s.dcf).length} DCF amplifiers: ${fmt(100 * d / m.aseTot, 0)}% of the noise`; }
+    else if (m.tab === 'fault') { const k = Math.min(m.fk, m.N) - 1, e = m.contrib.slice(0, k).reduce((p, q) => p + q, 0); note = `amplifiers before the fault: ${fmt(100 * e / m.aseTot, 0)}% (their noise is cut by the fault too)`; }
+    else { const c = m.contrib.slice(1).every(v => Math.abs(v / m.contrib[0] - 1) < 1e-6); note = c ? 'every amplifier contributes the same share' : (m.goff < 0 ? 'gain short of the loss: the early amplifiers fade' : 'gain above the loss: the early amplifiers dominate'); }
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(note, bx0, by0 + barH + fs * 0.3);
+    ctx.restore();
+  }
+
+  // ---------- small charts ----------
+  function frame(ctx, X, Y, W, H, title, o) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(19, W / 28));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(title, fs * 0.7, fs * 0.55);
+    return { pal, fs };
+  }
+  function drawN(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = frame(ctx, X, Y, W, H, 'OSNR vs number of amplifiers', o);
+    const B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const Ns = [], ys = []; for (let N = 10; N <= 100; N++) { Ns.push(N); ys.push(dB(osnrN(m, N))); }
+    const top = Math.ceil((Math.max(...ys) + 2) / 5) * 5, bot = Math.max(top - 60, Math.floor((Math.min(...ys) - 2) / 5) * 5);
+    const { sx, sy } = axes(ctx, B, [10, 100], [bot, top], pal, fs, 'N (amplifiers)', 'OSNR (dB)', H, { yStep: top - bot > 30 ? 10 : 5, xStep: 10 });
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    const yt = sy(dB(OSNR_T)); ctx.fillStyle = pal.ok; ctx.globalAlpha = 0.08; ctx.fillRect(B.x0, B.y0, B.x1 - B.x0, yt - B.y0); ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.ok; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(B.x0, yt); ctx.lineTo(B.x1, yt); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = pal.accent; ctx.lineWidth = 3.5; ctx.beginPath(); Ns.forEach((N, j) => j ? ctx.lineTo(sx(N), sy(ys[j])) : ctx.moveTo(sx(N), sy(ys[j]))); ctx.stroke();
+    if (m.nMin && m.nMin >= 10 && m.nMin <= 100) { ctx.strokeStyle = pal.ok; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx(m.nMin), yt); ctx.lineTo(sx(m.nMin), B.y1); ctx.stroke(); }
+    ctx.restore();
+    label(ctx, 'BER 10⁻⁹ (OSNR = 36)', B.x1 - fs * 0.3, yt + fs * 0.3, 'right', 'top', pal.ok, `700 ${fs * 0.78}px ${getFont()}`, pal);
+    if (m.nMin && m.nMin >= 10 && m.nMin <= 100) label(ctx, `N_min = ${m.nMin}`, sx(m.nMin) + fs * 0.3, B.y1 - fs * 0.3, 'left', 'bottom', pal.ok, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    const N = m.N, v = dB(osnrN(m, N)), col = okCol(pal, berQ(Math.sqrt(lin(v))));
+    if (N >= 10 && N <= 100) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx(N), sy(Math.max(bot, v)), fs * 0.45, 0, 2 * PI); ctx.fill(); }
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillText(`${fmt(m.L, 0)} km, gains = span loss`, W - fs * 0.8, fs * 0.65);
+    ctx.restore();
+  }
+  function drawFault(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = frame(ctx, X, Y, W, H, 'BER if this amplifier fails', o);
+    const B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 }, N = m.N;
+    const bers = []; for (let k = 1; k <= N; k++) bers.push(link(uniformSpans(m, k, m.fd), m.pin, m.nf, m.df).ber);
+    const lb = b => Math.log10(Math.max(1e-40, b));
+    const lo = Math.max(-40, Math.floor(Math.min(...bers.map(lb), lb(m.ref.ber)) - 1)), hi = Math.min(0, Math.ceil(Math.max(...bers.map(lb))) + 1);
+    const { sx, sy } = axes(ctx, B, [0.5, N + 0.5], [lo, hi], pal, fs, 'position of the faulty amplifier', 'BER', H, { yStep: hi - lo > 20 ? 5 : hi - lo > 8 ? 2 : 1, yf: powLabel, xStep: N > 40 ? 10 : 5, xf: v => String(Math.round(v)) });
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    const bw = (B.x1 - B.x0) / N * 0.7, k0 = Math.min(m.fk, N);
+    for (let k = 1; k <= N; k++) { ctx.fillStyle = k === k0 ? pal.ray : pal.warm; ctx.globalAlpha = k === k0 ? 1 : 0.55; const y = sy(lb(bers[k - 1])); ctx.fillRect(sx(k) - bw / 2, y, bw, B.y1 - y); }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.ok; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; const yr = sy(lb(m.ref.ber)); ctx.beginPath(); ctx.moveTo(B.x0, yr); ctx.lineTo(B.x1, yr); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    label(ctx, `no fault: ${fmtP(m.ref.ber)}`, B.x1 - fs * 0.3, yr + fs * 0.3, 'right', 'top', pal.ok, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillText(`each loses ${fmt(m.fd, 1)} dB`, W - fs * 0.8, fs * 0.65);
+    ctx.restore();
+  }
+  function drawSpans(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = frame(ctx, X, Y, W, H, 'Loss of each span (= its amplifier gain)', o);
+    const B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 }, n = m.spans.length;
+    const top = Math.ceil(Math.max(...m.spans.map(s => s.loss)) / 10) * 10 + 5;
+    const { sx, sy } = axes(ctx, B, [0.5, n + 0.5], [0, top], pal, fs, 'span number', 'loss (dB)', H, { xStep: 5, yStep: 10, xf: v => String(Math.round(v)) });
+    const bw = (B.x1 - B.x0) / n * 0.7;
+    m.spans.forEach((s, i) => { ctx.fillStyle = s.dcf ? pal.ray : pal.warm; ctx.fillRect(sx(i + 1) - bw / 2, sy(s.loss), bw, B.y1 - sy(s.loss)); });
+    const d = m.spans.find(s => s.dcf), sd = m.spans.find(s => !s.dcf);
+    if (d) label(ctx, `DCF: ${fmt(d.loss, 0)} dB, G − 1 = ${fmt(lin(d.loss) - 1, 0)}`, B.x1 - fs * 0.3, B.y0 + fs * 0.2, 'right', 'top', pal.ray, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    if (sd) label(ctx, `standard: ${fmt(sd.loss, 0)} dB, G − 1 = ${fmt(lin(sd.loss) - 1, 0)}`, B.x1 - fs * 0.3, B.y0 + fs * 1.6, 'right', 'top', pal.warm, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+  // what can be done: OSNR change for each design move
+  function toolbox(m) {
+    const base = dB(m.osnr), items = [];
+    const run = (st) => dB(model({ ...m, ...st, ref: null }).osnr) - base;
+    if (m.tab !== 'mixed') items.push(['Twice as many amplifiers', run({ N: m.N * 2 }), `${m.N * 2} amps`]);
+    const over = m.pin + 3 > m.lim;
+    items.push(['Launch 3 dB higher', run({ pin: m.pin + 3 }), over ? 'over the limit' : '']);
+    items.push(['Noise figure 1 dB lower', run({ nf: Math.max(3, m.nf - 1) }), m.nf - 1 < 3 ? 'below 3 dB is impossible' : '']);
+    items.push(['Half the optical bandwidth', run({ df: m.df / 2 }), '']);
+    if (m.tab !== 'mixed') items.push(['Fiber loss 15% lower', run({ alp: m.alp * 0.85 }), `${fmt(m.alp * 0.85, 2)} dB/km`]);
+    if (m.tab === 'mixed') items.push(['DCF loss halved', run({ dcf: m.dcf / 2 }), '']);
+    if (m.tab !== 'mixed') items.push(['Each gain 0.2 dB short of its span', run({ goff: m.goff - 0.2 }), 'the shortfall adds up']);
+    return items;
+  }
+  function drawTools(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = frame(ctx, X, Y, W, H, 'What can be done? OSNR gained', o);
+    const it = toolbox(m), n = it.length;
+    const x0 = fs * 0.8, xm = W * 0.52, x1 = W - fs * 1.2, y0 = fs * 2.7, rowH = (H - y0 - fs * 0.8) / n;
+    const mx = Math.max(6, ...it.map(i => Math.abs(i[1])));
+    const sx = v => xm + (x1 - xm) * v / mx * 0.62;
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xm, y0); ctx.lineTo(xm, H - fs * 0.6); ctx.stroke();
+    it.forEach(([name, v, note], i) => {
+      const yc = y0 + rowH * (i + 0.5), bh = Math.min(rowH * 0.55, fs * 1.3);
+      ctx.fillStyle = pal.ink; ctx.font = `${fs * 0.86}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(name, xm - fs * (v < 0 ? 2.7 : 0.5), yc - (note ? fs * 0.45 : 0));
+      if (note) { ctx.fillStyle = note.includes('limit') || note.includes('impossible') ? pal.ray : pal.muted; ctx.font = `${fs * 0.72}px ${getFont()}`; ctx.fillText(note, xm - fs * (v < 0 ? 2.7 : 0.5), yc + fs * 0.6); }
+      const col = v >= 0 ? pal.ok : pal.ray;
+      const xb = Math.max(xm - fs * 2.2, sx(v)); ctx.fillStyle = col; ctx.globalAlpha = 0.85; ctx.fillRect(Math.min(xm, xb), yc - bh / 2, Math.abs(xb - xm), bh); ctx.globalAlpha = 1;
+      ctx.fillStyle = col; ctx.font = `600 ${fs * 0.9}px ${monoFont()}`; ctx.textAlign = 'left';
+      ctx.fillText(`${v >= 0 ? '+' : ''}${fmt(v, 1)} dB`, v >= 0 ? sx(v) + fs * 0.4 : xm + fs * 0.4, yc);
+    });
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation mode ----------
+  const DEMO_DURATION = 78;
+  const CAPTIONS = [
+    [0, 9, '3000 km with only 10 amplifiers', 'The TA exam link: 3 mW, 40 Gb/s, 0.2 dB/km, F_n = 6 dB. Ten spans of 300 km need 60 dB of gain each. The signal comes back every time, but each amplifier adds a huge amount of noise: the OSNR is below 1.'],
+    [9, 23, 'More amplifiers, less gain each', 'ASE grows like G − 1, exponential in the span length, but only linearly with N. Adding amplifiers lowers each gain so fast that the total noise drops. OSNR = 36 (Q = 6, BER = 10⁻⁹) is first reached at N = 28.'],
+    [23, 31, 'N = 30: every amplifier adds the same share', 'Spans of 100 km, G = 20 dB = 100. Each gain exactly cancels its span, so every amplifier\'s noise reaches the receiver unchanged: the bar is cut into 30 equal pieces. OSNR = 49, Q = 7, BER ≈ 10⁻¹².'],
+    [31, 45, 'Amplifier 20 loses 10 dB', 'The signal drops 10 dB after it and stays down. The noise of amplifiers 1–19 is cut by 10 too; amplifiers 21–30 still add their full noise. OSNR 49 → 12.4, BER ≈ 2 × 10⁻⁴. A fault near the start is the worst: its loss hits the signal but cuts little noise.'],
+    [45, 58, 'What else can the designer change?', 'Launch power and noise figure buy OSNR dB for dB, until the nonlinear launch limit and the 3 dB quantum limit of the noise figure. Lower-loss fiber shortens every gain. Halving the optical bandwidth halves the noise.'],
+    [58, 70, 'Mixed spans: the order does not matter', 'Second TA problem: 40 spans of 30 km, four of them dispersion-compensating fiber with 30 dB loss. Those four amplifiers make 97% of the noise. Move them anywhere: as long as each amplifier cancels its own span, the OSNR (38.1) and the BER (3.4 × 10⁻¹⁰) stay the same.'],
+    [70, 78, 'Many weak amplifiers, launched high', 'Short spans, low noise figure, launch as high as the fiber allows, and keep every gain equal to its span loss. Undersea links put an EDFA every ~50 km; land links, where amplifier huts cost money, every ~80 km.'],
+  ];
+  const BASE = { tab: 'design', L: 3000, N: 30, alp: 0.2, pin: 4.77, nf: 6, df: 40, goff: 0, lim: 10, fk: 20, fd: 10, dcf: 1, dcfSet: [10, 20, 30, 40] };
+  function demoState(t) {
+    const st = { ...BASE, dcfSet: [...BASE.dcfSet] };
+    if (t < 9) { st.N = 10; return st; }
+    if (t < 23) { st.N = Math.round(10 + 18 * ease((t - 10) / 10)); return st; }
+    if (t < 31) { st.N = t < 25 ? 28 + Math.round(2 * ease((t - 23) / 1.5)) : 30; return st; }
+    if (t < 45) { st.tab = 'fault'; st.fd = 10 * ease((t - 31.5) / 2.5); if (t > 39) st.fk = Math.round(20 - 19 * ease((t - 39.5) / 2)); if (t > 42.5) st.fk = 1 + Math.round(19 * ease((t - 42.5) / 1.5)); return st; }
+    if (t < 58) { st.pin = 4.77 + 3 * ease((t - 46) / 2.5); st.nf = 6 - 2 * ease((t - 49.5) / 2.5); st.alp = 0.2 - 0.03 * ease((t - 53) / 2.5); return st; }
+    st.tab = 'mixed'; st.pin = 3.01; st.nf = dB(4); st.df = 25;
+    if (t > 63) st.dcfSet = [5, 20, 30, 40];
+    if (t > 66) st.dcfSet = [3, 14, 27, 33];
+    if (t >= 70) { st.tab = 'design'; st.pin = 4.77; st.nf = 6; st.df = 40; st.N = 30; }
+    return st;
+  }
+  function drawDemo(ctx, W, H, t) {
+    const pal = LIGHT;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const st = demoState(t), m = model(st);
+    const sw = Math.round(W * 0.64), pad = W * 0.012, h1 = Math.round(H * 0.58), fsS = W / 100;
+    const title = m.tab === 'mixed' ? '40 spans of 30 km, four of them DCF' : m.tab === 'fault' ? `${m.N} amplifiers, amplifier ${Math.min(m.fk, m.N)} faulty` : `${fmt(m.L, 0)} km with N = ${m.N} amplifiers`;
+    drawScene(ctx, 0, 0, sw, h1, m, { fontSize: W / 88, title });
+    const ry = h1 + pad, rh = H - ry, bw = (sw - pad) / 2;
+    if (m.tab === 'design') drawN(ctx, 0, ry, bw, rh, m, { fontSize: fsS }); else if (m.tab === 'fault') drawFault(ctx, 0, ry, bw, rh, m, { fontSize: fsS }); else drawSpans(ctx, 0, ry, bw, rh, m, { fontSize: fsS });
+    drawTools(ctx, bw + pad, ry, bw, rh, m, { fontSize: fsS });
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, h1 + pad / 2); ctx.lineTo(sw, h1 + pad / 2); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 2.6, pw = W - px - pad * 2.6, sp = m.spans[0];
+    const rows = m.tab === 'mixed'
+      ? [['Spans', '40 × 30 km'], ['Gain standard / DCF', `${fmt(m.spans.find(s => !s.dcf).loss, 0)} / ${fmt(m.spans.find(s => s.dcf).loss, 0)} dB`], ['DCF spans', m.dcfSet.join(', ')], ['OSNR', `${fO(m.osnr)} (${fmt(dB(m.osnr), 1)} dB)`], ['Q', fmt(m.Q, 2)], ['BER', fmtP(m.ber)]]
+      : [['Amplifiers', String(m.N)], ['Span length', `${fmt(sp.len, 0)} km`], ['Gain per amplifier', `${fmt(m.alp * sp.len + m.goff, 1)} dB`], ['Launch / F_n', `${fmtD(m.pin)} / ${fmt(m.nf, 1)} dB`], ['OSNR', `${fO(m.osnr)} (${fmt(dB(m.osnr), 1)} dB)`], ['Q', fmt(m.Q, 2)], ['BER', fmtP(m.ber)]];
+    const cap = CAPTIONS.find(cc => t >= cc[0] && t < cc[1]) || CAPTIONS[CAPTIONS.length - 1];
+    demoPanel(ctx, W, H, px, pw, 'Amplifier chain', ['OSNR = P_in / Σ P_ASE,i', 'P_ASE = F_n hν Δf (G − 1)'], rows, null, cap, 'Numbers from TA class exercise 13 (exam problems). Q = √OSNR, BER = ½ erfc(Q/√2). Nonlinearity and jitter not modelled.', pal);
+  }
+
+  // ---------- app wiring ----------
+  const sc = $('sc'), c1 = $('c1'), c2 = $('c2');
+  const designDefaults = { L: 3000, N: 30, alp: 0.2, pin: 4.77, nf: 6, df: 40, goff: 0, lim: 10 };
+  const mixedDefaults = { pin: 3.01, nf: dB(4), df: 25, lim: 10 };
+  const state = { tab: 'design', ...designDefaults, fk: 20, fd: 10, dcf: 1, dcfSet: [10, 20, 30, 40] };
+  const saved = { design: { ...designDefaults }, mixed: { ...mixedDefaults } };
+  let cur;
+  const ro = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  function setTab(tab) {
+    const from = state.tab === 'mixed' ? 'mixed' : 'design', to = tab === 'mixed' ? 'mixed' : 'design';
+    for (const k of Object.keys(saved[from])) saved[from][k] = state[k];
+    state.tab = tab; Object.assign(state, saved[to]);
+    syncUI();
+  }
+  function syncUI() {
+    const m = cur = model(state);
+    document.body.classList.toggle('t-fault', state.tab === 'fault'); document.body.classList.toggle('t-mixed', state.tab === 'mixed');
+    [['tD', 'design'], ['tF', 'fault'], ['tM', 'mixed']].forEach(([id, v]) => $(id).setAttribute('aria-pressed', String(state.tab === v)));
+    $('fk').max = state.N; if (state.fk > state.N) state.fk = state.N;
+    for (const [id, k] of [['ltot', 'L'], ['nn', 'N'], ['alp', 'alp'], ['pin', 'pin'], ['nf', 'nf'], ['df', 'df'], ['goff', 'goff'], ['lim', 'lim'], ['fk', 'fk'], ['fd', 'fd'], ['dcf', 'dcf']]) $(id).value = state[k];
+    $('ltotOut').textContent = `${fmt(state.L, 0)} km`; $('nnOut').textContent = `${state.N} (${fmt(state.L / state.N, 0)} km spans)`; $('alpOut').textContent = `${fmt(state.alp, 3)} dB/km`;
+    $('pinOut').textContent = `${fmtD(state.pin)} (${fmt(mW(state.pin) * 1e3, 1)} mW)`; $('nfOut').textContent = `${fmt(state.nf, 1)} dB (${fmt(lin(state.nf), 1)})`; $('dfOut').textContent = `${fmt(state.df, 0)} GHz`;
+    $('goffOut').textContent = `${state.goff > 0.04 ? '+' : ''}${fmt(state.goff, 1)} dB`; $('limOut').textContent = fmtD(state.lim); $('fkOut').textContent = `#${state.fk}`; $('fdOut').textContent = `${fmt(state.fd, 1)} dB`; $('dcfOut').textContent = `${fmt(state.dcf, 2)} dB/km`;
+    $('legend').innerHTML = `<span><i style="background:var(--accent)"></i>signal</span><span><i style="background:var(--warm)"></i>accumulated ASE (in Δf)</span>${state.tab === 'fault' ? '<span><i style="background:var(--accent);opacity:.35"></i>signal without the fault</span>' : ''}${state.tab === 'mixed' ? '<span><i style="background:var(--ray)"></i>DCF spans and their amplifiers</span>' : ''}<span><i style="background:var(--ray);opacity:.4"></i>above the launch limit</span>`;
+    const sp = m.spans[0], G = sp.gain;
+    let rows = '';
+    if (state.tab === 'mixed') {
+      const sd = m.spans.find(s => !s.dcf), d = m.spans.find(s => s.dcf);
+      rows = ro('Spans', '40 × 30 km') + ro('Standard span loss / gain', `${fmt(sd.loss, 1)} dB (×${fmt(lin(sd.loss), 0)})`) + (d ? ro('DCF span loss / gain', `${fmt(d.loss, 1)} dB (×${fmt(lin(d.loss), 0)})`) : '') + ro('DCF spans at', m.dcfSet.length ? m.dcfSet.slice().sort((a, b) => a - b).join(', ') : 'none');
+    } else {
+      rows = ro('Span length', `${fmt(state.L / state.N, 1)} km`) + ro('Gain per amplifier', `${fmt(G, 1)} dB (×${lin(G) >= 1e4 ? fmtE(lin(G)) : fmt(lin(G), 0)})`) + ro('ASE of one amplifier', `${fmt(m.F * HNU * m.dfHz * (lin(G) - 1) * 1e6, 2)} µW`) + ro('Fewest amplifiers for BER 10⁻⁹', m.nMin ? String(m.nMin) : 'none up to 400');
+      if (state.tab === 'fault') rows += '<div class="sep"></div>' + ro('Without the fault: OSNR', fmt(m.ref.osnr, 1)) + ro('Without the fault: BER', fmtP(m.ref.ber));
+    }
+    rows += '<div class="sep"></div>' + ro('Received signal', fmtD(m.prx)) + ro('Total ASE', `${fmt(m.aseTot * 1e6, 2)} µW`) + ro('OSNR', `${fmt(m.osnr, 2)} (${fmt(dB(m.osnr), 1)} dB)`) + ro('Q = √OSNR', fmt(m.Q, 2)) + ro('BER', fmtP(m.ber)) + ro('Highest power in the link', fmtD(m.maxOut));
+    $('ro').innerHTML = rows;
+    const s = $('status');
+    if (m.maxOut > state.lim + 1e-9) { s.className = 'status hot'; s.innerHTML = `Power above the launch limit<small>${fmtD(m.maxOut)} in the fiber: nonlinear effects would distort the signal.</small>`; }
+    else if (m.ber <= 1.0001e-9) { s.className = 'status ok'; s.innerHTML = `BER ${fmtP(m.ber)}: meets 10⁻⁹<small>OSNR ${fmt(m.osnr, 1)} ≥ 36 (Q ≥ 6).</small>`; }
+    else { s.className = 'status hot'; s.innerHTML = `BER ${fmtP(m.ber)}: fails 10⁻⁹<small>Needs OSNR ≥ 36; has ${fmt(m.osnr, 1)}.</small>`; }
+    const good = m.ber <= 1.0001e-9 ? 'ok' : 'ray';
+    if (state.tab === 'mixed') setTiles([['Spans', '40 × 30 km'], ['DCF share of noise', `${fmt(100 * m.contrib.filter((_, i) => m.spans[i].dcf).reduce((p, q) => p + q, 0) / m.aseTot, 0)} %`, 'warm'], ['OSNR', fO(m.osnr), good], ['Q', fmt(m.Q, 2), good], ['BER', fmtP(m.ber), good], ['Highest power', fmtD(m.maxOut), m.maxOut > state.lim ? 'ray' : '']]);
+    else setTiles([['Amplifiers', `${state.N}`], ['Span / gain', `${fmt(state.L / state.N, 0)} km ${fmt(G, 1)} dB`], ['OSNR', fO(m.osnr), good], ['Q', fmt(m.Q, 2), good], ['BER', fmtP(m.ber), good], ['Fewest for 10⁻⁹', m.nMin ? `${m.nMin}` : '—', 'warm']]);
+    draw();
+  }
+  function draw() {
+    if (DEMO) return;
+    const m = cur;
+    let { w, h, dpr } = sizeCanvas(sc), ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const title = m.tab === 'mixed' ? '40 spans of 30 km (click a span to change its fiber)' : m.tab === 'fault' ? `Amplifier ${Math.min(m.fk, m.N)} lost ${fmt(m.fd, 1)} dB (click another amplifier)` : `${fmt(m.L, 0)} km with N = ${m.N} amplifiers`;
+    drawScene(ctx, 0, 0, w, h, m, { title });
+    ({ w, h, dpr } = sizeCanvas(c1)); ctx = c1.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (m.tab === 'design') drawN(ctx, 0, 0, w, h, m); else if (m.tab === 'fault') drawFault(ctx, 0, 0, w, h, m); else drawSpans(ctx, 0, 0, w, h, m);
+    ({ w, h, dpr } = sizeCanvas(c2)); ctx = c2.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawTools(ctx, 0, 0, w, h, m);
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); }); } };
+  for (const [id, k] of [['ltot', 'L'], ['nn', 'N'], ['alp', 'alp'], ['pin', 'pin'], ['nf', 'nf'], ['df', 'df'], ['goff', 'goff'], ['lim', 'lim'], ['fk', 'fk'], ['fd', 'fd'], ['dcf', 'dcf']]) $(id).addEventListener('input', e => { state[k] = +e.target.value; later(); });
+  $('tD').addEventListener('click', () => setTab('design')); $('tF').addEventListener('click', () => setTab('fault')); $('tM').addEventListener('click', () => setTab('mixed'));
+  $('bShuf').addEventListener('click', () => { const n = state.dcfSet.length, pool = Array.from({ length: 40 }, (_, i) => i + 1); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; } state.dcfSet = pool.slice(0, n); later(); });
+  sc.addEventListener('click', e => {
+    const b = hit.box; if (!b || state.tab === 'design') return;
+    const r = sc.getBoundingClientRect(), x = e.clientX - r.left, km = (x - b.x0) / (b.x1 - b.x0) * b.Lt;
+    if (km < 0 || km > b.Lt) return;
+    let acc = 0, idx = 0; for (let i = 0; i < b.n; i++) { acc += b.spans[i].len; if (km <= acc) { idx = i + 1; break; } }
+    if (state.tab === 'fault') { state.fk = idx; }
+    else { const s = new Set(state.dcfSet); s.has(idx) ? s.delete(idx) : s.add(idx); state.dcfSet = [...s]; }
+    later();
+  });
+  window.addEventListener('resize', () => draw());
+
+  window.chainDemo = { duration: DEMO_DURATION, draw(t) { const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, t); }, model, state, syncUI, demoState };
+
+  syncUI();
+  if (DEMO && !window.__noLoop) { let t0 = performance.now(); const loop = now => { window.chainDemo.draw(((now - t0) / 1000) % DEMO_DURATION); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  if (document.fonts) document.fonts.ready.then(() => { if (!DEMO) draw(); });
+})();
+</script>
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>

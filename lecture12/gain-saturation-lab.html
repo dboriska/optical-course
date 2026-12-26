@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gain Saturation: SOA vs EDFA</title>
+<meta name="claude:search" content="An interactive optical-communication lab on optical amplifier gain saturation. It plots gain against input power from the implicit saturation equation, the signal growth along the amplifier, and simulates a bit stream through a semiconductor optical amplifier and an erbium-doped fiber amplifier to show pattern dependence, plus WDM channel add and drop transients with a reservoir channel. Course teaching tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+canvas.tall { aspect-ratio: 16 / 9.5; }
+body.demo canvas.tall { aspect-ratio: 16 / 9; }
+.tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grp { display: grid; gap: 8px; }
+body:not(.t-sat) .o-sat, body:not(.t-bit) .o-bit, body:not(.t-drop) .o-drop, body.t-drop .no-drop { display: none; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Gain Saturation: SOA vs EDFA</h1>
+    <p>An amplifier's gain comes from the inversion that the pump (or the bias current) keeps up. A strong signal uses that inversion faster than it is refilled, so the gain falls: <span class="law">G = G₀·exp[−(G − 1)·P_in / P_s]</span>, halved at an output of about <span class="law">ln2·P_s</span>. How fast the gain follows the signal is set by the carrier lifetime: about a nanosecond in an SOA, which is a few bits, but ten milliseconds in an EDFA, which is millions of bits.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="View">
+      <button id="tS" aria-pressed="true">Saturation</button>
+      <button id="tB" aria-pressed="false">Bit pattern: SOA vs EDFA</button>
+      <button id="tC" aria-pressed="false">Channels added and dropped</button>
+    </div>
+    <div class="seg o-bit" role="group" aria-label="Amplifier">
+      <button id="dS" aria-pressed="true">SOA</button>
+      <button id="dE" aria-pressed="false">EDFA</button>
+    </div>
+    <div class="seg o-drop" role="group" aria-label="Reservoir">
+      <button id="rOff" aria-pressed="true">No reservoir channel</button>
+      <button id="rOn" aria-pressed="false">Reservoir channel on</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene"><canvas id="sc" class="big tall" aria-label="Main chart of the selected view"></canvas><div class="scene-bar"><div class="legend" id="legend"></div></div></div>
+      <div class="pair">
+        <div class="card scene"><canvas id="c1" class="small" aria-label="Second chart"></canvas></div>
+        <div class="card scene"><canvas id="c2" class="small" aria-label="Third chart"></canvas></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Amplifier</p>
+        <div class="grp">
+          <div class="ctl"><label for="g0">Small-signal gain G₀ <output id="g0Out"></output></label><input id="g0" type="range" min="10" max="35" step="0.5" value="25"></div>
+          <div class="ctl"><label for="ps">Saturation power P_s <output id="psOut"></output></label><input id="ps" type="range" min="-5" max="20" step="0.5" value="10"></div>
+          <div class="ctl o-bit"><label for="tau">Carrier lifetime (SOA) <output id="tauOut"></output></label><input id="tau" type="range" min="0.05" max="2" step="0.05" value="0.3"></div>
+          <div class="ctl o-drop"><label for="tauE">Lifetime (EDFA) <output id="tauEOut"></output></label><input id="tauE" type="range" min="1" max="15" step="0.5" value="10"></div>
+        </div>
+        <p class="section-title" style="margin-top:14px">Signal</p>
+        <div class="grp">
+          <div class="ctl no-drop"><label for="pin">Input power (average) <output id="pinOut"></output></label><input id="pin" type="range" min="-40" max="10" step="0.5" value="-10"></div>
+          <div class="ctl o-bit"><label for="br">Bit rate <output id="brOut"></output></label><input id="br" type="range" min="1" max="40" step="0.5" value="10"></div>
+          <div class="ctl o-drop"><label for="pch">Power per channel <output id="pchOut"></output></label><input id="pch" type="range" min="-25" max="0" step="0.5" value="-10"></div>
+          <div class="ctl o-drop"><label for="ndrop">Channels dropped (of 8) <output id="ndropOut"></output></label><input id="ndrop" type="range" min="1" max="7" step="1" value="7"></div>
+          <div class="ctl o-drop"><label for="pres">Reservoir channel power <output id="presOut"></output></label><input id="pres" type="range" min="-5" max="10" step="0.5" value="3"></div>
+        </div>
+      </div>
+      <div class="card"><p class="section-title">Readouts</p><div class="status" id="status"></div><dl class="readouts" id="ro"></dl></div>
+    </div>
+  </div>
+  <p class="note">Saturation: two-level amplifier with homogeneous gain, G = G₀·exp[−(G − 1)P_in/P_s] (Lecture 12, slide 8); growth along the amplifier from dP/dz = g₀P/(1 + P/P_s). Dynamics: the integrated gain h = ln G obeys dh/dt = (h₀ − h)/τ − (P_in/(P_s τ))(e^h − 1) (Agrawal's SOA model, also used here for the EDFA with τ = 10 ms). The input is a PRBS-7 NRZ stream with no power in the 0 bits. Channel add/drop: 8 WDM channels into one EDFA, some switched off at 20 ms and back on at 60 ms; the reservoir channel is an extra unmodulated channel (TA class exercise 13). Gain spectrum, ASE and polarization are ignored.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  // ---------- shared Lecture 13 helpers ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const HNU = 1.282e-19;
+  const dB = x => 10 * Math.log10(x), lin = d => 10 ** (d / 10), mW = d => 1e-3 * lin(d);
+  const berQ = Q => 0.5 * erfc(Q / Math.SQRT2);
+  const fmtP = p => p >= 0.01 ? fmt(p, 3) : p < 1e-300 ? '0' : p < 1e-40 ? '< 10⁻⁴⁰' : fmtE(p);
+  const fmtD = v => `${v > 0.05 ? '+' : ''}${fmt(v, 1)} dBm`;
+  const okCol = (pal, b) => b <= 1.0001e-9 ? pal.ok : pal.ray;
+  const powLabel = v => v === 0 ? '1' : `10${sup(v)}`;
+  const berTxt = b => fmtP(b).startsWith('<') ? `BER ${fmtP(b)}` : `BER = ${fmtP(b)}`;
+  function panel(ctx, X, Y, W, H, title, o = {}) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(19, W / 28));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    if (title) { ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(title, fs * 0.7, fs * 0.55); }
+    return { pal, fs };
+  }
+  function note(ctx, text, W, fs, pal) { ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText(text, W - fs * 0.8, fs * 0.65); }
+  function line(ctx, pts, sx, sy, col, w, dash) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1]))); ctx.stroke(); ctx.setLineDash([]); }
+  function clipTo(ctx, B) { ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip(); }
+  function dot(ctx, x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill(); }
+  const ctx2 = cv => { const { w, h, dpr } = sizeCanvas(cv), c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, w, h]; };
+  function capAt(CAPS, t) { return CAPS.find(cc => t >= cc[0] && t < cc[1]) || CAPS[CAPS.length - 1]; }
+  // demo frame: left work area (64%) split into a main band and two lower panels; right text column
+  function demoFrame(ctx, W, H, mainFrac, drawMain, drawL, drawR, panelArgs) {
+    const pal = LIGHT; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const sw = Math.round(W * 0.64), pad = W * 0.012, h1 = Math.round(H * mainFrac), fsS = W / 100;
+    drawMain(0, 0, sw, h1, W / 88);
+    const ry = h1 + pad, rh = H - ry, bw = (sw - pad) / 2;
+    if (drawL) drawL(0, ry, bw, rh, fsS);
+    if (drawR) drawR(bw + pad, ry, bw, rh, fsS);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, h1 + pad / 2); ctx.lineTo(sw, h1 + pad / 2); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 2.6, pw = W - px - pad * 2.6;
+    demoPanel(ctx, W, H, px, pw, ...panelArgs, pal);
+  }
+
+
+  // ---------- physics ----------
+  function satH(h0, x) {          // solve h + (e^h − 1)·x = h0, x = P_in/P_s
+    let lo = 0, hi = h0;
+    for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; (m + (Math.exp(m) - 1) * x > h0) ? hi = m : lo = m; }
+    return (lo + hi) / 2;
+  }
+  const gainDb = (st, pinDbm) => dB(Math.exp(satH(Math.log(lin(st.g0)), mW(pinDbm) / mW(st.ps))));
+  function growth(st) {          // P(z), local gain g(z)/g0
+    const g0 = Math.log(lin(st.g0)), Ps = mW(st.ps), n = 200, out = [];
+    let P = mW(st.pin);
+    const f = p => g0 * p / (1 + p / Ps);
+    for (let i = 0; i <= n; i++) {
+      out.push([i / n, P, 1 / (1 + P / Ps)]);
+      const h = 1 / n, k1 = f(P), k2 = f(P + h * k1 / 2), k3 = f(P + h * k2 / 2), k4 = f(P + h * k3);
+      P += h * (k1 + 2 * k2 + 2 * k3 + k4) / 6;
+    }
+    return out;
+  }
+  // PRBS-7
+  const PRBS = (() => { let r = 0x7f; const b = []; for (let i = 0; i < 127; i++) { const nb = ((r >> 6) ^ (r >> 5)) & 1; r = ((r << 1) | nb) & 0x7f; b.push(nb); } return b; })();
+  const SPB = 40;                  // samples per bit
+  function bitsim(st) {
+    const soa = st.dev === 'soa', tau = soa ? st.tau * 1e-9 : 10e-3, Tb = 1e-9 / st.br, dt = Tb / SPB;
+    const Ps = mW(st.ps), h0 = Math.log(lin(st.g0)), P1 = 2 * mW(st.pin);
+    const inp = k => { const b = PRBS[((Math.floor(k / SPB)) % 127 + 127) % 127], bp = PRBS[((Math.floor(k / SPB) - 1) % 127 + 127) % 127], u = (k % SPB) / SPB, e = 0.2; const l = u < e ? bp + (b - bp) * ease(u / e) : b; return P1 * l; };
+    let h = satH(h0, mW(st.pin) / Ps);
+    const rate = (hh, p) => (h0 - hh) / tau - p / (Ps * tau) * (Math.exp(hh) - 1);
+    const total = 127 * SPB * (soa ? 4 : 1), rec = 127 * SPB, pin = new Float64Array(rec), pout = new Float64Array(rec), hh = new Float64Array(rec);
+    for (let k = 0; k < total; k++) {
+      const p = inp(k), p2 = inp(k + 0.5);
+      const k1 = rate(h, p), k2 = rate(h + dt * k1 / 2, p2), k3 = rate(h + dt * k2 / 2, p2), k4 = rate(h + dt * k3, inp(k + 1));
+      const j = k - (total - rec);
+      if (j >= 0) { pin[j] = p; pout[j] = p * Math.exp(h); hh[j] = h; }
+      h += dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6;
+    }
+    // ones at bit centres
+    const ones = []; for (let b = 0; b < 127; b++) if (PRBS[b]) ones.push(pout[b * SPB + SPB / 2]);
+    const mx = Math.max(...ones), mn = Math.min(...ones), hmin = Math.min(...hh), hmax = Math.max(...hh);
+    return { pin, pout, hh, P1, mx, mn, spread: (mx - mn) / mx, swing: dB(Math.exp(hmax)) - dB(Math.exp(hmin)), gAvg: dB(Math.exp(hh.reduce((a, b) => a + b, 0) / rec)), Tb, tau };
+  }
+  // channel add / drop (EDFA, time in ms)
+  function dropsim(st, reservoir) {
+    const tau = st.tauE * 1e-3, Ps = mW(st.ps), h0 = Math.log(lin(st.g0)), pc = mW(st.pch), pr = reservoir ? mW(st.pres) : 0;
+    const ptot = t => pc * (8 - (t >= 0.02 && t < 0.06 ? st.ndrop : 0)) + pr;
+    const n = 2000, dt = 0.1 / n, out = [];
+    let h = satH(h0, ptot(0) / Ps);
+    for (let i = 0; i <= n; i++) {
+      const t = i * dt; out.push([t * 1e3, ptot(t), dB(Math.exp(h)), dB(pc * Math.exp(h) / 1e-3)]);
+      const f = (hh, tt) => (h0 - hh) / tau - ptot(tt) / (Ps * tau) * (Math.exp(hh) - 1);
+      const k1 = f(h, t), k2 = f(h + dt * k1 / 2, t + dt / 2), k3 = f(h + dt * k2 / 2, t + dt / 2), k4 = f(h + dt * k3, t + dt);
+      h += dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6;
+    }
+    const before = out[150][3], during = out[1150][3];
+    return { out, jump: during - before, gBefore: out[150][2], gDuring: out[1150][2], ptot };
+  }
+  function model(st) {
+    const m = { ...st, G: gainDb(st, st.pin), poutSat: dB(Math.LN2 * mW(st.ps) * (lin(st.g0) / 2) / (lin(st.g0) / 2 - 1) / 1e-3) };
+    m.pout = st.pin + m.G;
+    if (st.tab === 'bit') m.bit = bitsim(st);
+    if (st.tab === 'drop') { m.d0 = dropsim(st, false); m.d1 = dropsim(st, true); }
+    return m;
+  }
+
+  // ---------- saturation views ----------
+  function drawSatMain(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, '', { fontSize: o.fontSize || Math.max(13, Math.min(20, W / 54)) });
+    const half = W / 2;
+    const xs = []; for (let p = -40; p <= 15.001; p += 0.25) xs.push(p);
+    // gain vs input
+    const B = { x0: fs * 4.2, x1: half - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.05}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('Gain vs input power', fs * 0.6, fs * 0.5);
+    const gtop = Math.ceil((m.g0 + 3) / 5) * 5;
+    let a = axes(ctx, B, [-40, 15], [0, gtop], pal, fs, 'input power P_in (dBm)', 'gain G (dB)', H, { xStep: 10, yStep: 5 });
+    clipTo(ctx, B);
+    line(ctx, [[-40, m.g0], [15, m.g0]], a.sx, a.sy, pal.muted, 1.5, [6, 5]);
+    line(ctx, [[-40, m.g0 - 3], [15, m.g0 - 3]], a.sx, a.sy, pal.warm, 1.2, [3, 5]);
+    line(ctx, xs.map(p => [p, gainDb(m, p)]), a.sx, a.sy, pal.accent, fs * 0.22);
+    ctx.restore();
+    label(ctx, 'G₀ (small signal)', a.sx(-38), a.sy(m.g0) - fs * 0.3, 'left', 'bottom', pal.muted, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    label(ctx, 'G₀ − 3 dB', a.sx(-38), a.sy(m.g0 - 3) + fs * 0.3, 'left', 'top', pal.warm, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    dot(ctx, a.sx(m.pin), a.sy(m.G), fs * 0.45, pal.ray);
+    label(ctx, `${fmt(m.G, 1)} dB`, a.sx(m.pin) + fs * 0.6, a.sy(m.G) - fs * 0.4, m.pin > 5 ? 'right' : 'left', 'bottom', pal.ray, `600 ${fs}px ${monoFont()}`, pal);
+    // output vs input
+    const C = { x0: half + fs * 4.2, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.05}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('Output vs input power', half + fs * 0.6, fs * 0.5);
+    const otop = Math.ceil((Math.max(m.ps, m.poutSat) + 6) / 5) * 5, obot = otop - 50;
+    ctx.save(); ctx.translate(half, 0);
+    const C2 = { x0: C.x0 - half, x1: C.x1 - half, y0: C.y0, y1: C.y1 };
+    a = axes(ctx, C2, [-40, 15], [obot, otop], pal, fs, 'input power P_in (dBm)', 'output power (dBm)', H, { xStep: 10, yStep: 10 });
+    clipTo(ctx, C2);
+    line(ctx, xs.map(p => [p, p + m.g0]), a.sx, a.sy, pal.muted, 1.5, [6, 5]);
+    line(ctx, [[-40, m.poutSat], [15, m.poutSat]], a.sx, a.sy, pal.warm, 1.5, [3, 5]);
+    line(ctx, xs.map(p => [p, p + gainDb(m, p)]), a.sx, a.sy, pal.accent, fs * 0.22);
+    ctx.restore();
+    label(ctx, `P_out,sat ≈ ln2·P_s = ${fmtD(m.poutSat)}`, a.sx(-38), a.sy(m.poutSat) - fs * 0.3, 'left', 'bottom', pal.warm, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    label(ctx, 'no saturation', a.sx(-22), a.sy(-22 + m.g0) - fs * 0.6, 'left', 'bottom', pal.muted, `${fs * 0.8}px ${getFont()}`, pal);
+    dot(ctx, a.sx(m.pin), a.sy(m.pout), fs * 0.45, pal.ray);
+    label(ctx, fmtD(m.pout), a.sx(m.pin) + (m.pin > 5 ? -fs * 0.6 : fs * 0.6), a.sy(m.pout) + fs * 0.5, m.pin > 5 ? 'right' : 'left', 'top', pal.ray, `600 ${fs}px ${monoFont()}`, pal);
+    ctx.restore();
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(half, fs); ctx.lineTo(half, H - fs); ctx.stroke();
+    ctx.restore();
+  }
+  function drawGrowth(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'Signal along the amplifier', o);
+    const g = growth(m), B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const top = Math.ceil((dB(g[g.length - 1][1] / 1e-3) + 5) / 5) * 5, bot = Math.floor((m.pin - 3) / 5) * 5;
+    const a = axes(ctx, B, [0, 1], [bot, Math.max(top, bot + 10)], pal, fs, 'position along the amplifier z/L', 'signal (dBm)', H, { xStep: 0.2, yStep: top - bot > 30 ? 10 : 5 });
+    clipTo(ctx, B);
+    line(ctx, g.map(p => [p[0], m.pin + m.g0 * p[0]]), a.sx, a.sy, pal.muted, 1.5, [6, 5]);
+    line(ctx, g.map(p => [p[0], dB(p[1] / 1e-3)]), a.sx, a.sy, pal.accent, fs * 0.2);
+    ctx.restore();
+    label(ctx, 'small-signal exponential', a.sx(0.62), a.sy(m.pin + m.g0 * 0.62) - fs * 0.4, 'right', 'bottom', pal.muted, `${fs * 0.78}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+  function drawLocal(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'Local gain left (inversion)', o);
+    const g = growth(m), B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const a = axes(ctx, B, [0, 1], [0, 1.05], pal, fs, 'position along the amplifier z/L', 'g(z) / g₀', H, { xStep: 0.2, yStep: 0.25 });
+    clipTo(ctx, B);
+    ctx.fillStyle = pal.ok; ctx.globalAlpha = 0.15; ctx.beginPath(); ctx.moveTo(a.sx(0), a.sy(0)); g.forEach(p => ctx.lineTo(a.sx(p[0]), a.sy(p[2]))); ctx.lineTo(a.sx(1), a.sy(0)); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    line(ctx, g.map(p => [p[0], p[2]]), a.sx, a.sy, pal.ok, fs * 0.2);
+    ctx.restore();
+    label(ctx, `at the output: ${fmt(100 * g[g.length - 1][2], 0)} %`, B.x1 - fs * 0.3, B.y0 + fs * 0.3, 'right', 'top', pal.ok, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+
+  // ---------- bit pattern views ----------
+  const WINB = 40;
+  function drawBits(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, '', { fontSize: o.fontSize || Math.max(13, Math.min(20, W / 54)) });
+    const b = m.bit, off = Math.floor(((o.offset ?? 30) % 127 + 127) % 127);
+    const x0 = fs * 5.2, x1 = W - fs * 1.2, rows = [['Input', b.pin, pal.muted, b.P1], ['Output', b.pout, pal.accent, null], ['Gain (dB)', b.hh, pal.ok, null]];
+    const rh = (H - fs * 2.4) / 3;
+    const sx = j => x0 + (x1 - x0) * j / (WINB * SPB);
+    const get = (arr, j) => arr[((off * SPB + j) % arr.length + arr.length) % arr.length];
+    rows.forEach(([name, arr, col], r) => {
+      const y0 = fs * 0.8 + r * rh, y1 = y0 + rh - fs * 1.0;
+      let vals = []; for (let j = 0; j <= WINB * SPB; j += 2) vals.push(r === 2 ? dB(Math.exp(get(arr, j))) : get(arr, j));
+      let lo = r === 2 ? Math.min(...vals) - 0.5 : 0, hi = r === 2 ? Math.max(...vals) + 0.5 : Math.max(...vals) * 1.1;
+      if (r === 2 && hi - lo < 2) { const c = (hi + lo) / 2; lo = c - 1; hi = c + 1; }
+      const sy = v => y1 - (y1 - y0) * (v - lo) / (hi - lo || 1);
+      ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(name, x0 - fs * 0.4, (y0 + y1) / 2);
+      for (let k = 0; k <= WINB; k++) { ctx.strokeStyle = pal.line; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(sx(k * SPB), y0); ctx.lineTo(sx(k * SPB), y1); ctx.stroke(); ctx.globalAlpha = 1; }
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+      ctx.strokeStyle = col; ctx.lineWidth = fs * 0.17; ctx.beginPath();
+      for (let j = 0; j <= WINB * SPB; j += 2) { const v = r === 2 ? dB(Math.exp(get(arr, j))) : get(arr, j); j ? ctx.lineTo(sx(j), sy(v)) : ctx.moveTo(sx(j), sy(v)); }
+      ctx.stroke();
+      if (r === 1) { ctx.strokeStyle = pal.ray; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, sy(b.mx)); ctx.lineTo(x1, sy(b.mx)); ctx.moveTo(x0, sy(b.mn)); ctx.lineTo(x1, sy(b.mn)); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.restore();
+      if (r === 0) for (let k = 0; k < WINB; k++) { ctx.fillStyle = pal.muted; ctx.font = `600 ${fs * 0.7}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(String(PRBS[(off + k) % 127]), sx((k + 0.5) * SPB), y0 + fs * 0.15); }
+      if (r === 1) label(ctx, `"1" levels spread ${fmt(100 * b.spread, 0)} %`, x1 - fs * 0.3, y0 + fs * 0.3, 'right', 'top', b.spread > 0.05 ? pal.ray : pal.ok, `700 ${fs * 0.9}px ${getFont()}`, pal);
+      if (r === 2) label(ctx, `swing ${fmt(b.swing, 2)} dB`, x1 - fs * 0.3, y0 + fs * 0.3, 'right', 'top', pal.ok, `700 ${fs * 0.9}px ${getFont()}`, pal);
+    });
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.82}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(`${WINB} bits at ${fmt(m.br, 1)} Gb/s = ${fmt(WINB / m.br, 1)} ns   ·   ${m.dev === 'soa' ? 'SOA' : 'EDFA'}, lifetime ${m.dev === 'soa' ? fmt(m.tau, 2) + ' ns' : '10 ms'}`, (x0 + x1) / 2, H - fs * 0.2);
+    ctx.restore();
+  }
+  function drawEye(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'Output eye diagram', o);
+    const b = m.bit, B = { x0: fs * 1.2, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 1.6 };
+    const mx = Math.max(...b.pout) * 1.05, sy = v => B.y1 - (B.y1 - B.y0) * v / mx, sx = j => B.x0 + (B.x1 - B.x0) * j / (2 * SPB);
+    ctx.strokeStyle = pal.line; ctx.strokeRect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0);
+    clipTo(ctx, B);
+    ctx.strokeStyle = pal.accent; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.6;
+    for (let k = 0; k < 126; k++) { ctx.beginPath(); for (let j = 0; j <= 2 * SPB; j++) { const v = b.pout[(k * SPB + j - SPB / 2 + b.pout.length) % b.pout.length]; j ? ctx.lineTo(sx(j), sy(v)) : ctx.moveTo(sx(j), sy(v)); } ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.restore();
+    note(ctx, m.dev === 'soa' ? 'many "1" levels: pattern dependence' : 'one clean "1" level', W, fs, pal);
+    ctx.restore();
+  }
+  function drawTimes(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'Time scales (log)', o);
+    const items = [['Bit time', 1e-9 / m.br, pal.muted], ['SOA lifetime', m.tau * 1e-9, pal.ray], ['EDFA lifetime', 10e-3, pal.ok]];
+    const x0 = W * 0.34, x1 = W - fs * 1.2, lo = -12, hi = -1, sx = v => x0 + (x1 - x0) * (Math.log10(v) - lo) / (hi - lo);
+    const y0 = fs * 3.0, rowH = (H - y0 - fs * 3.0) / items.length;
+    items.forEach(([n, v, c], i) => {
+      const yc = y0 + rowH * (i + 0.5);
+      ctx.fillStyle = pal.ink; ctx.font = `${fs * 0.9}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(n, x0 - fs * 0.5, yc);
+      ctx.fillStyle = c; ctx.fillRect(x0, yc - fs * 0.55, sx(v) - x0, fs * 1.1);
+      ctx.font = `600 ${fs * 0.85}px ${monoFont()}`; ctx.textAlign = 'left'; ctx.fillStyle = c;
+      const t = v >= 1e-3 ? `${fmt(v * 1e3, 0)} ms` : v >= 1e-9 ? `${fmt(v * 1e9, 2)} ns` : `${fmt(v * 1e12, 0)} ps`;
+      const xt = sx(v) + fs * 0.4; ctx.fillText(t, Math.min(xt, x1 - fs * 4), yc - (xt > x1 - fs * 4 ? fs * 1.0 : 0));
+    });
+    for (let e = lo; e <= hi; e += 3) { const x = sx(10 ** e); ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.75}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`10${sup(e)} s`, x, H - fs * 2.2); ctx.strokeStyle = pal.line; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, H - fs * 2.4); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  // ---------- add / drop views ----------
+  function drawDrop(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, '', { fontSize: o.fontSize || Math.max(13, Math.min(20, W / 54)) });
+    const d = m.res ? m.d1 : m.d0, oth = m.res ? m.d0 : m.d1;
+    const B1 = { x0: fs * 4.6, x1: W - fs * 1.4, y0: fs * 2.4, y1: H * 0.36 }, B2 = { x0: fs * 4.6, x1: W - fs * 1.4, y0: H * 0.36 + fs * 3.2, y1: H - fs * 3.0 };
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.05}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Total input power into the EDFA', fs * 0.6, fs * 0.4);
+    const ptop = Math.max(...m.d1.out.map(p => p[1])) * 1e3 * 1.25;
+    // top: total input
+    let sx = t => B1.x0 + (B1.x1 - B1.x0) * t / 100, sy = v => B1.y1 - (B1.y1 - B1.y0) * v / ptop;
+    ctx.strokeStyle = pal.line; ctx.strokeRect(B1.x0, B1.y0, B1.x1 - B1.x0, B1.y1 - B1.y0);
+    for (const [dd, col, w] of [[oth, pal.muted, 1.5], [d, pal.accent, fs * 0.2]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); dd.out.forEach((p, i) => i ? ctx.lineTo(sx(p[0]), sy(p[1] * 1e3)) : ctx.moveTo(sx(p[0]), sy(p[1] * 1e3))); ctx.stroke(); }
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let v = 0; v <= ptop; v += niceStep(ptop, 3)) ctx.fillText(fmt(v, 1), B1.x0 - fs * 0.3, sy(v));
+    ctx.save(); ctx.translate(fs * 0.8, (B1.y0 + B1.y1) / 2); ctx.rotate(-PI / 2); ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.85}px ${getFont()}`; ctx.textAlign = 'center'; ctx.fillText('mW', 0, 0); ctx.restore();
+    label(ctx, `${m.ndrop} of 8 channels off`, sx(40), sy(d.ptot(0.03) * 1e3) - fs * 0.3, 'center', 'bottom', pal.accent, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    // bottom: surviving channel output
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.05}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Output power of a channel that stays on', fs * 0.6, H * 0.36 + fs * 1.3);
+    const vals = [...m.d0.out, ...m.d1.out].map(p => p[3]), lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+    const a = axes(ctx, B2, [0, 100], [lo, hi], pal, fs, 'time (ms)', 'output (dBm)', H, { xStep: 10, yStep: hi - lo > 12 ? 4 : hi - lo > 6 ? 2 : 1 });
+    clipTo(ctx, B2);
+    line(ctx, oth.out.map(p => [p[0], p[3]]), a.sx, a.sy, pal.muted, 2, [6, 5]);
+    line(ctx, d.out.map(p => [p[0], p[3]]), a.sx, a.sy, pal.accent, fs * 0.22);
+    ctx.restore();
+    label(ctx, `jump ${d.jump >= 0 ? '+' : ''}${fmt(d.jump, 2)} dB`, a.sx(40), a.sy(d.out[1150][3]) - fs * 0.5, 'center', 'bottom', Math.abs(d.jump) > 1 ? pal.ray : pal.ok, `600 ${fs * 1.05}px ${monoFont()}`, pal);
+    label(ctx, m.res ? 'dashed: without reservoir' : 'dashed: with reservoir', a.sx(98), a.sy(hi) + fs * 0.3, 'right', 'top', pal.muted, `${fs * 0.8}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+  function drawDropSat(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'Where the EDFA operates', o);
+    const B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const a = axes(ctx, B, [-25, 15], [0, Math.ceil((m.g0 + 3) / 5) * 5], pal, fs, 'total input power (dBm)', 'gain (dB)', H, { xStep: 10, yStep: 5 });
+    clipTo(ctx, B);
+    const xs = []; for (let p = -25; p <= 15; p += 0.25) xs.push([p, gainDb(m, p)]);
+    line(ctx, xs, a.sx, a.sy, pal.accent, fs * 0.2);
+    ctx.restore();
+    for (const [dd, col] of [[m.d0, pal.ray], [m.d1, pal.ok]]) {
+      const p1 = dB(dd.ptot(0) / 1e-3), p2 = dB(dd.ptot(0.03) / 1e-3);
+      ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a.sx(p1), a.sy(gainDb(m, p1))); ctx.lineTo(a.sx(p2), a.sy(gainDb(m, p2))); ctx.stroke();
+      dot(ctx, a.sx(p1), a.sy(gainDb(m, p1)), fs * 0.38, col); dot(ctx, a.sx(p2), a.sy(gainDb(m, p2)), fs * 0.38, col);
+    }
+    label(ctx, 'without reservoir', B.x0 + fs * 0.3, B.y1 - fs * 1.6, 'left', 'bottom', pal.ray, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    label(ctx, 'with reservoir', B.x0 + fs * 0.3, B.y1 - fs * 0.3, 'left', 'bottom', pal.ok, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+  function drawJump(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'Gain change seen by the surviving channel', o);
+    const items = [['No reservoir', m.d0.jump, pal.ray], ['Reservoir on', m.d1.jump, pal.ok]], mx = Math.max(1, ...items.map(i => Math.abs(i[1])));
+    const x0 = W * 0.36, x1 = W - fs * 7, y0 = fs * 3, rowH = (H - y0 - fs) / 2;
+    items.forEach(([n, v, c], i) => { const yc = y0 + rowH * (i + 0.5); ctx.fillStyle = pal.ink; ctx.font = `${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(n, x0 - fs * 0.5, yc); ctx.fillStyle = c; ctx.fillRect(x0, yc - fs * 0.8, (x1 - x0) * Math.abs(v) / mx, fs * 1.6); ctx.font = `600 ${fs * 1.05}px ${monoFont()}`; ctx.textAlign = 'left'; ctx.fillText(`${v >= 0 ? '+' : ''}${fmt(v, 2)} dB`, x0 + (x1 - x0) * Math.abs(v) / mx + fs * 0.4, yc); });
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation ----------
+  const DEMO_DURATION = 70;
+  const CAPS = [
+    [0, 10, 'A small signal sees the full gain', 'At −30 dBm in, the amplifier gives its small-signal gain G₀ = 25 dB. The signal grows exponentially along the whole amplifier, and the inversion is barely touched.'],
+    [10, 22, 'A strong signal saturates the gain', 'Raising the input to +5 dBm, the signal uses the inversion faster than the pump refills it. The local gain near the output collapses, the growth turns linear, and the output stops rising at about ln2·P_s.'],
+    [22, 36, 'SOA: the gain follows the bits', 'In an SOA the carriers live ~0.3 ns, three bits at 10 Gb/s. A run of 1s eats the gain, so the first 1 is high and the next ones lower; after a run of 0s the gain recovers. Every 1 comes out different: pattern dependence.'],
+    [36, 46, 'EDFA: the gain sees only the average', 'Erbium ions stay excited ~10 ms, millions of bits. The gain cannot follow single bits, it settles at the value set by the average power. One clean "1" level, no pattern dependence, no crosstalk between channels.'],
+    [46, 58, 'But an EDFA does notice channels switching', 'Seven of eight WDM channels are switched off at 20 ms. The EDFA has more gain to give to the one left, and over a few ms its output jumps by several dB, enough to upset the receiver.'],
+    [58, 70, 'The reservoir channel keeps the gain steady', 'Add one strong unmodulated channel that never switches. It holds the amplifier in saturation, so losing the other channels hardly changes the total power, and the surviving channel barely moves.'],
+  ];
+  function demoState(t) {
+    const st = { tab: 'sat', dev: 'soa', res: false, g0: 25, ps: 10, tau: 0.3, tauE: 10, pin: -30, br: 10, pch: -10, ndrop: 7, pres: 3 };
+    if (t < 10) return st;
+    if (t < 22) { st.pin = -30 + 35 * ease((t - 11) / 8); return st; }
+    st.pin = -5;
+    if (t < 36) { st.tab = 'bit'; return st; }
+    if (t < 46) { st.tab = 'bit'; st.dev = 'edfa'; return st; }
+    st.tab = 'drop'; st.res = t >= 58; return st;
+  }
+  const cache = {};
+  function demoModel(st) { const k = JSON.stringify(st); if (!cache[k]) { cache[k] = model(st); } return cache[k]; }
+  function drawDemo(ctx, W, H, t) {
+    const st = demoState(t), m = demoModel(st), cap = capAt(CAPS, t);
+    let rows, laws;
+    if (m.tab === 'sat') { rows = [['Small-signal gain G₀', `${fmt(m.g0, 0)} dB`], ['Saturation power P_s', fmtD(m.ps)], ['Input', fmtD(m.pin)], ['Gain', `${fmt(m.G, 1)} dB`], ['Output', fmtD(m.pout)]]; laws = ['G = G₀ exp[−(G − 1) P_in / P_s]', 'P_out,sat ≈ ln2 · P_s']; }
+    else if (m.tab === 'bit') { rows = [['Amplifier', m.dev === 'soa' ? 'SOA' : 'EDFA'], ['Lifetime / bit time', m.dev === 'soa' ? `${fmt(m.tau, 1)} ns / 100 ps` : '10 ms / 100 ps'], ['Input (average)', fmtD(m.pin)], ['Gain swing', `${fmt(m.bit.swing, 2)} dB`], ['"1" level spread', `${fmt(100 * m.bit.spread, 0)} %`]]; laws = ['dh/dt = (h₀ − h)/τ − P_in(e^h − 1)/(P_s τ)', 'h = ln G']; }
+    else { const d = m.res ? m.d1 : m.d0; rows = [['Channels', `8 × ${fmtD(m.pch)}`], ['Switched off', `${m.ndrop} at 20–60 ms`], ['Reservoir channel', m.res ? fmtD(m.pres) : 'off'], ['Survivor jump', `${d.jump >= 0 ? '+' : ''}${fmt(d.jump, 2)} dB`]]; laws = ['EDFA lifetime 10 ms', 'gain set by the total power']; }
+    const off = 20 + (t - 22) * 3;
+    demoFrame(ctx, W, H, 0.56,
+      (x, y, w, h, fs) => m.tab === 'sat' ? drawSatMain(ctx, x, y, w, h, m, { fontSize: fs }) : m.tab === 'bit' ? drawBits(ctx, x, y, w, h, m, { fontSize: fs, offset: off }) : drawDrop(ctx, x, y, w, h, m, { fontSize: fs }),
+      (x, y, w, h, fs) => m.tab === 'sat' ? drawGrowth(ctx, x, y, w, h, m, { fontSize: fs }) : m.tab === 'bit' ? drawEye(ctx, x, y, w, h, m, { fontSize: fs }) : drawDropSat(ctx, x, y, w, h, m, { fontSize: fs }),
+      (x, y, w, h, fs) => m.tab === 'sat' ? drawLocal(ctx, x, y, w, h, m, { fontSize: fs }) : m.tab === 'bit' ? drawTimes(ctx, x, y, w, h, m, { fontSize: fs }) : drawJump(ctx, x, y, w, h, m, { fontSize: fs }),
+      ['Gain saturation', laws, rows, null, cap, 'Two-level homogeneous gain model. SOA lifetime 0.3 ns, EDFA 10 ms, 10 Gb/s PRBS-7.']);
+  }
+
+  // ---------- app ----------
+  const sc = $('sc'), c1 = $('c1'), c2 = $('c2');
+  const state = { tab: 'sat', dev: 'soa', res: false, g0: 25, ps: 10, tau: 0.3, tauE: 10, pin: -10, br: 10, pch: -10, ndrop: 7, pres: 3 };
+  let cur, offset = 0;
+  const ro = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const SL = [['g0', v => `${fmt(v, 1)} dB`], ['ps', fmtD], ['tau', v => `${fmt(v, 2)} ns`], ['tauE', v => `${fmt(v, 1)} ms`], ['pin', fmtD], ['br', v => `${fmt(v, 1)} Gb/s`], ['pch', fmtD], ['ndrop', v => String(v)], ['pres', fmtD]];
+  function syncUI() {
+    const m = cur = model(state);
+    for (const c of ['t-sat', 't-bit', 't-drop']) document.body.classList.toggle(c, c === 't-' + state.tab);
+    [['tS', 'sat'], ['tB', 'bit'], ['tC', 'drop']].forEach(([id, v]) => $(id).setAttribute('aria-pressed', String(state.tab === v)));
+    $('dS').setAttribute('aria-pressed', String(state.dev === 'soa')); $('dE').setAttribute('aria-pressed', String(state.dev === 'edfa'));
+    $('rOff').setAttribute('aria-pressed', String(!state.res)); $('rOn').setAttribute('aria-pressed', String(state.res));
+    for (const [id, f] of SL) { $(id).value = state[id]; $(id + 'Out').textContent = f(state[id]); }
+    const s = $('status');
+    if (state.tab === 'sat') {
+      $('legend').innerHTML = '<span><i style="background:var(--accent)"></i>with saturation</span><span><i style="background:var(--muted)"></i>small-signal (no saturation)</span><span><i style="background:var(--warm)"></i>3 dB compression</span>';
+      $('ro').innerHTML = ro('Gain', `${fmt(m.G, 2)} dB`) + ro('Below G₀ by', `${fmt(m.g0 - m.G, 2)} dB`) + ro('Output power', fmtD(m.pout)) + ro('Output at 3 dB compression', fmtD(m.poutSat));
+      if (m.g0 - m.G < 1) { s.className = 'status ok'; s.innerHTML = 'Small-signal regime<small>The signal barely touches the inversion.</small>'; } else { s.className = 'status hot'; s.innerHTML = `Saturated: gain down ${fmt(m.g0 - m.G, 1)} dB<small>The signal uses the inversion faster than it is refilled.</small>`; }
+      setTiles([['Gain', `${fmt(m.G, 1)} dB`], ['Compression', `${fmt(m.g0 - m.G, 1)} dB`, m.g0 - m.G > 3 ? 'ray' : 'ok'], ['Output', fmtD(m.pout)], ['P_out,sat ≈ ln2·P_s', fmtD(m.poutSat), 'warm']]);
+    } else if (state.tab === 'bit') {
+      const b = m.bit;
+      $('legend').innerHTML = '<span><i style="background:var(--muted)"></i>input power</span><span><i style="background:var(--accent)"></i>output power</span><span><i style="background:var(--ok)"></i>gain</span><span><i style="background:var(--ray)"></i>highest and lowest "1"</span>';
+      $('ro').innerHTML = ro('Average gain', `${fmt(b.gAvg, 2)} dB`) + ro('Gain swing', `${fmt(b.swing, 2)} dB`) + ro('"1" level spread', `${fmt(100 * b.spread, 1)} %`) + ro('Lifetime / bit time', fmt(b.tau / b.Tb, b.tau / b.Tb > 1e3 ? 0 : 2));
+      if (b.spread > 0.05) { s.className = 'status hot'; s.innerHTML = `Pattern dependence<small>The gain follows the bits: each "1" depends on the bits before it.</small>`; } else { s.className = 'status ok'; s.innerHTML = 'Clean output<small>The gain is steady over the bit pattern.</small>'; }
+      setTiles([['Amplifier', state.dev === 'soa' ? 'SOA' : 'EDFA'], ['Gain swing', `${fmt(b.swing, 2)} dB`, b.swing > 0.3 ? 'ray' : 'ok'], ['"1" spread', `${fmt(100 * b.spread, 0)} %`, b.spread > 0.05 ? 'ray' : 'ok'], ['Lifetime / bit', fmt(b.tau / b.Tb, b.tau / b.Tb > 1e3 ? 0 : 1), 'warm']]);
+    } else {
+      const d = state.res ? m.d1 : m.d0;
+      $('legend').innerHTML = '<span><i style="background:var(--accent)"></i>this setting</span><span><i style="background:var(--muted)"></i>the other setting (reservoir on/off)</span>';
+      $('ro').innerHTML = ro('Gain, all 8 channels on', `${fmt(d.gBefore, 2)} dB`) + ro(`Gain, ${state.ndrop} channels off`, `${fmt(d.gDuring, 2)} dB`) + ro('Survivor jump', `${fmt(d.jump, 2)} dB`) + ro('Jump without reservoir', `${fmt(m.d0.jump, 2)} dB`) + ro('Jump with reservoir', `${fmt(m.d1.jump, 2)} dB`);
+      if (Math.abs(d.jump) > 1) { s.className = 'status hot'; s.innerHTML = `Survivor jumps ${fmt(d.jump, 1)} dB<small>The gain freed by the dropped channels goes to the ones left.</small>`; } else { s.className = 'status ok'; s.innerHTML = `Survivor steady (${fmt(d.jump, 2)} dB)<small>The total power hardly changes.</small>`; }
+      setTiles([['Reservoir', state.res ? fmtD(state.pres) : 'off'], ['Survivor jump', `${fmt(d.jump, 2)} dB`, Math.abs(d.jump) > 1 ? 'ray' : 'ok'], ['Gain before / during', `${fmt(d.gBefore, 1)} / ${fmt(d.gDuring, 1)}`]]);
+    }
+    draw();
+  }
+  function draw() {
+    if (DEMO) return;
+    const m = cur;
+    let [c, w, h] = ctx2(sc);
+    if (m.tab === 'sat') drawSatMain(c, 0, 0, w, h, m); else if (m.tab === 'bit') drawBits(c, 0, 0, w, h, m, { offset }); else drawDrop(c, 0, 0, w, h, m);
+    [c, w, h] = ctx2(c1); if (m.tab === 'sat') drawGrowth(c, 0, 0, w, h, m); else if (m.tab === 'bit') drawEye(c, 0, 0, w, h, m); else drawDropSat(c, 0, 0, w, h, m);
+    [c, w, h] = ctx2(c2); if (m.tab === 'sat') drawLocal(c, 0, 0, w, h, m); else if (m.tab === 'bit') drawTimes(c, 0, 0, w, h, m); else drawJump(c, 0, 0, w, h, m);
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); }); } };
+  for (const [id] of SL) $(id).addEventListener('input', e => { state[id] = +e.target.value; later(); });
+  [['tS', 'sat'], ['tB', 'bit'], ['tC', 'drop']].forEach(([id, v]) => $(id).addEventListener('click', () => { state.tab = v; later(); }));
+  $('dS').addEventListener('click', () => { state.dev = 'soa'; later(); }); $('dE').addEventListener('click', () => { state.dev = 'edfa'; later(); });
+  $('rOff').addEventListener('click', () => { state.res = false; later(); }); $('rOn').addEventListener('click', () => { state.res = true; later(); });
+  window.addEventListener('resize', () => draw());
+  // scroll the bit window slowly
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let last = performance.now();
+  function tick(now) { const dt = (now - last) / 1000; last = now; if (!DEMO && state.tab === 'bit' && cur && cur.bit && !reduced) { offset += dt * 2; const [c, w, h] = ctx2(sc); drawBits(c, 0, 0, w, h, cur, { offset }); } requestAnimationFrame(tick); }
+  window.satDemo = { duration: DEMO_DURATION, draw(t) { const [c, w, h] = ctx2(sc); drawDemo(c, w, h, t); }, model, state, syncUI };
+  syncUI();
+  if (!window.__noLoop) { if (DEMO) { const t0 = performance.now(); const loop = now => { window.satDemo.draw(((now - t0) / 1000) % DEMO_DURATION); requestAnimationFrame(loop); }; requestAnimationFrame(loop); } else requestAnimationFrame(tick); }
+  if (document.fonts) document.fonts.ready.then(() => { if (!DEMO) draw(); });
+})();
+</script>
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>

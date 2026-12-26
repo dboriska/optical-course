@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regenerator vs Amplifier</title>
+<meta name="claude:search" content="An interactive optical-communication lab comparing a long fiber link built with 3R electronic regenerators against the same link built with optical amplifiers. It shows the eye at every station, the bit error rate against the number of spans for both, the effect of uncompensated dispersion, and how many boxes each needs for a WDM system. Course teaching tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+canvas.tall { aspect-ratio: 16 / 9.5; }
+body.demo canvas.tall { aspect-ratio: 16 / 9; }
+.tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 800px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grp { display: grid; gap: 8px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Regenerator vs Amplifier</h1>
+    <p>A <span class="law">3R regenerator</span> detects the bits, cleans them and sends them again: re-amplify, reshape, retime. Noise never piles up, but each regenerator serves one channel at one bit rate. An <span class="law">optical amplifier</span> only restores the power: it adds its own noise and passes on the pulse distortion, but one box amplifies every wavelength at any bit rate.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="Dispersion">
+      <button id="dcOn" aria-pressed="true">Dispersion compensated</button>
+      <button id="dcOff" aria-pressed="false">Dispersion not compensated</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene"><canvas id="sc" class="big tall" aria-label="The two links and the eye at each station"></canvas><div class="scene-bar"><div class="legend" id="legend"></div></div></div>
+      <div class="pair">
+        <div class="card scene"><canvas id="c1" class="small" aria-label="Bit error rate against the number of spans"></canvas></div>
+        <div class="card scene"><canvas id="c2" class="small" aria-label="Number of boxes for a WDM system"></canvas></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Link</p>
+        <div class="grp">
+          <div class="ctl"><label for="n">Number of spans <output id="nOut"></output></label><input id="n" type="range" min="1" max="30" step="1" value="12"></div>
+          <div class="ctl"><label for="span">Span length (0.25 dB/km) <output id="spanOut"></output></label><input id="span" type="range" min="40" max="120" step="5" value="80"></div>
+          <div class="ctl"><label for="p0">Launch power <output id="p0Out"></output></label><input id="p0" type="range" min="-20" max="5" step="0.5" value="-12"></div>
+          <div class="ctl"><label for="nf">Amplifier noise figure <output id="nfOut"></output></label><input id="nf" type="range" min="3" max="8" step="0.1" value="5"></div>
+        </div>
+        <p class="section-title" style="margin-top:14px">WDM</p>
+        <div class="grp">
+          <div class="ctl"><label for="nch">Wavelength channels <output id="nchOut"></output></label><input id="nch" type="range" min="1" max="80" step="1" value="40"></div>
+        </div>
+      </div>
+      <div class="card"><p class="section-title">Readouts</p><div class="status" id="status"></div><dl class="readouts" id="ro"></dl></div>
+    </div>
+  </div>
+  <p class="note">2.5 Gb/s NRZ (the bit rate of the first amplified systems), standard fiber 0.25 dB/km. Every station (a regenerator's receiver, or the final receiver) is optically pre-amplified with the same noise figure as the line amplifiers. One span: OSNR₁ = P_launch/(F_n hν Δf G), G = span loss, Δf = 2.5 GHz; amplified link: OSNR = OSNR₁/N; Q = √OSNR, BER = ½erfc(Q/√2) (Lecture 12 conventions). 3R link: each regenerator decides the bits, so errors add: BER ≈ N·BER₁. Uncompensated dispersion: Gaussian pulses of rms width 100 ps broaden as σ² = σ₀² + (β₂L/σ₀)², β₂ = −21.7 ps²/km; the worst-case opening 1 − 2Σ exp(−(kT_b)²/2σ²) multiplies Q. A regenerator only sees one span of dispersion. Eyes are drawn with Gaussian noise of the matching Q.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  // ---------- shared Lecture 13 helpers ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const HNU = 1.282e-19;
+  const dB = x => 10 * Math.log10(x), lin = d => 10 ** (d / 10), mW = d => 1e-3 * lin(d);
+  const berQ = Q => 0.5 * erfc(Q / Math.SQRT2);
+  const fmtP = p => p >= 0.01 ? fmt(p, 3) : p < 1e-300 ? '0' : p < 1e-40 ? '< 10⁻⁴⁰' : fmtE(p);
+  const fmtD = v => `${v > 0.05 ? '+' : ''}${fmt(v, 1)} dBm`;
+  const okCol = (pal, b) => b <= 1.0001e-9 ? pal.ok : pal.ray;
+  const powLabel = v => v === 0 ? '1' : `10${sup(v)}`;
+  const berTxt = b => fmtP(b).startsWith('<') ? `BER ${fmtP(b)}` : `BER = ${fmtP(b)}`;
+  function panel(ctx, X, Y, W, H, title, o = {}) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(19, W / 28));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    if (title) { ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(title, fs * 0.7, fs * 0.55); }
+    return { pal, fs };
+  }
+  function note(ctx, text, W, fs, pal) { ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText(text, W - fs * 0.8, fs * 0.65); }
+  function line(ctx, pts, sx, sy, col, w, dash) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1]))); ctx.stroke(); ctx.setLineDash([]); }
+  function clipTo(ctx, B) { ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip(); }
+  function dot(ctx, x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill(); }
+  const ctx2 = cv => { const { w, h, dpr } = sizeCanvas(cv), c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, w, h]; };
+  function capAt(CAPS, t) { return CAPS.find(cc => t >= cc[0] && t < cc[1]) || CAPS[CAPS.length - 1]; }
+  // demo frame: left work area (64%) split into a main band and two lower panels; right text column
+  function demoFrame(ctx, W, H, mainFrac, drawMain, drawL, drawR, panelArgs) {
+    const pal = LIGHT; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const sw = Math.round(W * 0.64), pad = W * 0.012, h1 = Math.round(H * mainFrac), fsS = W / 100;
+    drawMain(0, 0, sw, h1, W / 88);
+    const ry = h1 + pad, rh = H - ry, bw = (sw - pad) / 2;
+    if (drawL) drawL(0, ry, bw, rh, fsS);
+    if (drawR) drawR(bw + pad, ry, bw, rh, fsS);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, h1 + pad / 2); ctx.lineTo(sw, h1 + pad / 2); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 2.6, pw = W - px - pad * 2.6;
+    demoPanel(ctx, W, H, px, pw, ...panelArgs, pal);
+  }
+
+
+  // ---------- physics ----------
+  const TB = 400, S0 = 100, B2 = 21.7;
+  function opening(Lkm) {   // worst-case eye opening of Gaussian NRZ-like pulses after Lkm
+    const sg = Math.sqrt(S0 * S0 + (B2 * Lkm / S0) ** 2), p = t => Math.exp(-t * t / (2 * sg * sg));
+    let isi = 0; for (let k = 1; k < 20; k++) isi += 2 * p(k * TB);
+    return { open: Math.max(0, 1 - isi), sg };
+  }
+  function link(st, N) {
+    const G = lin(0.25 * st.span), Fn = lin(st.nf), P = mW(st.p0);
+    const osnr1 = P / (Fn * HNU * 2.5e9 * (G - 1)), q1 = Math.sqrt(osnr1);
+    const o1 = st.dc ? 1 : opening(st.span).open, oN = st.dc ? 1 : opening(st.span * N).open;
+    const Q1 = q1 * o1, ber1 = berQ(Q1), berR = Math.min(0.5, N * ber1);
+    const QA = Math.sqrt(osnr1 / N) * oN, berA = berQ(QA);
+    return { osnr1, Q1, ber1, berR, QA, berA, oN, o1 };
+  }
+  function model(st) { return { ...st, l: link(st, st.n) }; }
+
+  // ---------- views ----------
+  let seedBase = 1;
+  function eye(ctx, x, y, w, h, Q, pal, col, open = 1, seed = 1) {
+    ctx.fillStyle = pal.bg; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+    let s = seed * 7919 + 13; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * PI * rnd());
+    const sig = isFinite(Q) && Q > 0 ? open / (2 * Q) : 0, lo = (1 - open) / 2, hi = 1 - lo;
+    const sy = v => y + h - h * (0.12 + 0.76 * Math.max(-0.3, Math.min(1.3, v)));
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.3; ctx.lineWidth = 1.2;
+    for (let k = 0; k < 40; k++) {
+      const b = [rnd() < 0.5 ? 0 : 1, rnd() < 0.5 ? 0 : 1, rnd() < 0.5 ? 0 : 1];
+      ctx.beginPath();
+      for (let j = 0; j <= 30; j++) { const t = j / 30 * 2; const lv = t < 0.25 ? b[0] : t < 0.75 ? b[0] + (b[1] - b[0]) * ease((t - 0.25) / 0.5) : t < 1.25 ? b[1] : t < 1.75 ? b[1] + (b[2] - b[1]) * ease((t - 1.25) / 0.5) : b[2]; const v = lo + (hi - lo) * lv + (lv > 0.5 ? sig : sig * 0.35) * gauss(); j ? ctx.lineTo(x + w * j / 30, sy(v)) : ctx.moveTo(x, sy(v)); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.restore();
+  }
+  function drawLinks(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, '', { fontSize: o.fontSize || Math.max(13, Math.min(20, W / 54)) });
+    const N = m.n, show = Math.min(N, 6), idx = []; for (let j = 1; j <= show; j++) idx.push(Math.round(j * N / show));
+    const x0 = fs * 8.5, x1 = W - fs * 1.2, slot = (x1 - x0) / show, rowH = (H - fs * 2.5) / 2;
+    const rows = [['3R regenerators', true, pal.ok], ['Optical amplifiers', false, pal.accent]];
+    rows.forEach(([name, regen, col], r) => {
+      const yTop = fs * 1.2 + r * rowH, yLine = yTop + rowH * 0.78;
+      ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.05}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const words = name.split(' '); ctx.fillText(words[0], fs * 0.6, yTop + rowH * 0.25); ctx.fillText(words.slice(1).join(' '), fs * 0.6, yTop + rowH * 0.25 + fs * 1.25);
+      // fiber line
+      ctx.strokeStyle = pal.muted; ctx.lineWidth = fs * 0.2; ctx.beginPath(); ctx.moveTo(x0 - fs * 1.5, yLine); ctx.lineTo(x1, yLine); ctx.stroke();
+      ctx.fillStyle = pal.ink; ctx.fillRect(x0 - fs * 2.6, yLine - fs * 0.7, fs * 1.4, fs * 1.4); ctx.fillStyle = pal.bg; ctx.font = `700 ${fs * 0.7}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Tx', x0 - fs * 1.9, yLine);
+      idx.forEach((k, j) => {
+        const xc = x0 + slot * (j + 0.55), last = k === N;
+        // box
+        if (last) { ctx.fillStyle = pal.ink; ctx.fillRect(xc - fs * 0.9, yLine - fs * 0.7, fs * 1.8, fs * 1.4); ctx.fillStyle = pal.bg; ctx.font = `700 ${fs * 0.7}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Rx', xc, yLine); }
+        else if (regen) { ctx.fillStyle = pal.ok; ctx.fillRect(xc - fs * 1.1, yLine - fs * 0.75, fs * 2.2, fs * 1.5); ctx.fillStyle = '#fff'; ctx.font = `700 ${fs * 0.75}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('3R', xc, yLine); }
+        else { ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.moveTo(xc - fs * 0.9, yLine - fs * 0.85); ctx.lineTo(xc + fs * 0.9, yLine); ctx.lineTo(xc - fs * 0.9, yLine + fs * 0.85); ctx.closePath(); ctx.fill(); }
+        ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.72}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`${k * m.span} km`, xc, yLine + fs * 1.0);
+        // eye at the input of this station's decision: 3R sees 1 span, amplifier chain sees k spans
+        const L = link(m, k), Q = regen ? L.Q1 : (last ? L.QA : Math.sqrt(L.osnr1 / k) * L.oN);
+        const op = regen ? L.o1 : L.oN, ew = Math.min(slot * 0.82, rowH * 0.95), eh = rowH * 0.5;
+        const ex = xc - ew / 2, ey = yTop + rowH * 0.05;
+        eye(ctx, ex, ey, ew, eh, Q, pal, col, op, 3 + k + 50 * r);
+        const ber = berQ(Q);
+        ctx.fillStyle = ber > 1e-9 ? pal.ray : pal.ok; ctx.font = `600 ${fs * 0.72}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(`Q ${Q > 99 ? '>99' : fmt(Q, 1)}`, xc, ey + eh + fs * 0.15);
+        ctx.strokeStyle = pal.line; ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xc, ey + eh + fs * 1.1); ctx.lineTo(xc, yLine - fs * 0.9); ctx.stroke(); ctx.setLineDash([]);
+      });
+      if (N > show) { ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.75}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(`${N - 1} ${regen ? 'regenerators' : 'amplifiers'} in all, ${show} stations shown`, x1, yTop + rowH - fs * 0.1); }
+    });
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(fs, fs * 1.2 + rowH); ctx.lineTo(W - fs, fs * 1.2 + rowH); ctx.stroke();
+    ctx.restore();
+  }
+  function drawBer(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, 'BER vs number of spans', o);
+    const B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const ax = axes(ctx, B, [1, 30], [-20, 0], pal, fs, 'number of spans N', 'log₁₀ BER', H, { xStep: 5, yStep: 5 });
+    const lg = b => Math.max(-20, Math.log10(Math.max(b, 1e-300)));
+    clipTo(ctx, B);
+    line(ctx, [[1, -9], [30, -9]], ax.sx, ax.sy, pal.ray, 1.5, [6, 5]);
+    const ra = [], rr = []; for (let N = 1; N <= 30; N++) { const L = link(m, N); ra.push([N, lg(L.berA)]); rr.push([N, lg(L.berR)]); }
+    line(ctx, rr, ax.sx, ax.sy, pal.ok, fs * 0.2);
+    line(ctx, ra, ax.sx, ax.sy, pal.accent, fs * 0.2);
+    ctx.restore();
+    dot(ctx, ax.sx(m.n), ax.sy(lg(m.l.berR)), fs * 0.4, pal.ok); dot(ctx, ax.sx(m.n), ax.sy(lg(m.l.berA)), fs * 0.4, pal.accent);
+    label(ctx, '10⁻⁹', B.x0 + fs * 0.3, ax.sy(-9) - fs * 0.2, 'left', 'bottom', pal.ray, `700 ${fs * 0.75}px ${getFont()}`, pal);
+    note(ctx, 'green: 3R · blue: amplifiers', W, fs, pal);
+    ctx.restore();
+  }
+  function drawBoxes(ctx, X, Y, W, H, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, H, `Boxes for ${m.nch} wavelength${m.nch > 1 ? 's' : ''}`, o);
+    const sites = m.n - 1, items = [['3R regenerators', sites * m.nch, pal.ok], ['Amplifiers', sites, pal.accent]];
+    const mx = Math.max(1, ...items.map(i => i[1])), x0 = W * 0.38, x1 = W - fs * 4, y0 = fs * 3, rowH = (H - y0 - fs * 3.2) / 2;
+    items.forEach(([k, v, c], i) => { const yc = y0 + rowH * (i + 0.5); ctx.fillStyle = pal.ink; ctx.font = `${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(k, x0 - fs * 0.5, yc); const w = Math.max(2, (x1 - x0) * v / mx); ctx.fillStyle = c; ctx.fillRect(x0, yc - fs * 0.8, w, fs * 1.6); ctx.font = `600 ${fs * 1.05}px ${monoFont()}`; ctx.textAlign = 'left'; ctx.fillText(String(v), x0 + w + fs * 0.4, yc); });
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.78}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('New bit rate or format: every regenerator must be replaced;', W / 2, H - fs * 1.4);
+    ctx.fillText('the amplifiers stay.', W / 2, H - fs * 0.3);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation ----------
+  const DEMO_DURATION = 58;
+  const CAPS = [
+    [0, 12, 'Two ways to cross 960 km', 'Twelve 80 km spans at 2.5 Gb/s, launch −12 dBm. Top: a 3R regenerator after every span. Bottom: an optical amplifier after every span, and one receiver at the end.'],
+    [12, 24, 'Regenerators start every span clean', 'Each regenerator decides the bits and sends a fresh signal, so every station sees only one span of noise: the same open eye everywhere. Errors still add, BER ≈ N·BER₁, but BER₁ is tiny.'],
+    [24, 36, 'Amplifiers pass the noise on', 'Each amplifier adds its ASE to everything that came before. The OSNR falls as 1/N and the eye closes slowly along the link. Add more spans and the amplified link crosses 10⁻⁹ first.'],
+    [36, 46, 'Amplifiers do not undo dispersion', 'Without dispersion compensation the pulses keep spreading. A regenerator sees only 80 km of it and reshapes the pulses; the amplified link collects the dispersion of the whole route and its eye collapses.'],
+    [46, 58, 'Why amplifiers won anyway', 'With 40 wavelengths, every regenerator site needs 40 regenerators, one per channel and bit rate. One amplifier serves them all, at any bit rate. Dispersion is compensated and noise is managed by design.'],
+  ];
+  function demoState(t) {
+    const st = { dc: true, n: 12, span: 80, p0: -12, nf: 5, nch: 1 };
+    if (t < 24) return st;
+    if (t < 36) { st.n = Math.round(12 + 12 * ease(Math.min(1, (t - 26) / 6))); return st; }
+    if (t < 46) { st.dc = false; return st; }
+    st.nch = Math.round(1 + 39 * ease(Math.min(1, (t - 47) / 6))); return st;
+  }
+  function drawDemo(ctx, W, H, t) {
+    const st = demoState(t), m = model(st), l = m.l, cap = capAt(CAPS, t);
+    const rows = [['Link', `${m.n} × ${m.span} km = ${m.n * m.span} km`], ['Dispersion', m.dc ? 'compensated' : 'not compensated'], ['BER with 3R', fmtP(l.berR)], ['BER with amplifiers', fmtP(l.berA)], ['Boxes, 3R / amplifiers', `${(m.n - 1) * m.nch} / ${m.n - 1}`]];
+    demoFrame(ctx, W, H, 0.56,
+      (x, y, w, h, fs) => drawLinks(ctx, x, y, w, h, m, { fontSize: fs }),
+      (x, y, w, h, fs) => drawBer(ctx, x, y, w, h, m, { fontSize: fs }),
+      (x, y, w, h, fs) => drawBoxes(ctx, x, y, w, h, m, { fontSize: fs }),
+      ['Regenerator vs amplifier', ['3R: BER ≈ N · BER₁', 'amplifiers: OSNR = OSNR₁ / N'], rows, null, cap, '2.5 Gb/s, 0.25 dB/km, F_n 5 dB, Δf 2.5 GHz, Q = √OSNR.']);
+  }
+
+  // ---------- app ----------
+  const sc = $('sc'), c1 = $('c1'), c2 = $('c2');
+  const state = { dc: true, n: 12, span: 80, p0: -12, nf: 5, nch: 40 };
+  let cur;
+  const ro = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const SL = [['n', v => String(v)], ['span', v => `${v} km`], ['p0', fmtD], ['nf', v => `${fmt(v, 1)} dB`], ['nch', v => String(v)]];
+  function syncUI() {
+    const m = cur = model(state), l = m.l;
+    $('dcOn').setAttribute('aria-pressed', String(state.dc)); $('dcOff').setAttribute('aria-pressed', String(!state.dc));
+    for (const [id, f] of SL) { $(id).value = state[id]; $(id + 'Out').textContent = f(state[id]); }
+    $('legend').innerHTML = '<span><i style="background:var(--ok)"></i>3R regenerator link</span><span><i style="background:var(--accent)"></i>amplified link</span><span><i style="background:var(--ray)"></i>BER 10⁻⁹</span>';
+    $('ro').innerHTML = ro('Total length', `${m.n * m.span} km`) + ro('One-span OSNR', `${fmt(dB(l.osnr1), 1)} dB`) + ro('Q one span (3R)', fmt(l.Q1, 1)) + ro('Q at the end (amplifiers)', fmt(l.QA, 1)) + ro('BER with 3R', fmtP(l.berR)) + ro('BER with amplifiers', fmtP(l.berA)) + (state.dc ? '' : ro('Eye opening after the route', `${fmt(100 * l.oN, 0)} %`));
+    const s = $('status'), okR = l.berR <= 1e-9, okA = l.berA <= 1e-9;
+    s.className = 'status ' + (okR && okA ? 'ok' : 'hot');
+    s.innerHTML = okR && okA ? 'Both links work<small>The amplifiers win on cost: one box per site.</small>' : okR ? 'Only the 3R link works<small>Amplified link: noise or dispersion adds up over the whole route.</small>' : 'Neither link works<small>Not enough power for even one span.</small>';
+    setTiles([['BER with 3R', fmtP(l.berR), okR ? 'ok' : 'ray'], ['BER with amplifiers', fmtP(l.berA), okA ? 'ok' : 'ray'], ['Regenerators', String((m.n - 1) * m.nch), 'warm'], ['Amplifiers', String(m.n - 1)]]);
+    draw();
+  }
+  function draw() {
+    if (DEMO) return;
+    const m = cur;
+    let [c, w, h] = ctx2(sc); drawLinks(c, 0, 0, w, h, m);
+    [c, w, h] = ctx2(c1); drawBer(c, 0, 0, w, h, m);
+    [c, w, h] = ctx2(c2); drawBoxes(c, 0, 0, w, h, m);
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); }); } };
+  for (const [id] of SL) $(id).addEventListener('input', e => { state[id] = +e.target.value; later(); });
+  $('dcOn').addEventListener('click', () => { state.dc = true; later(); }); $('dcOff').addEventListener('click', () => { state.dc = false; later(); });
+  window.addEventListener('resize', () => draw());
+  window.regenDemo = { duration: DEMO_DURATION, draw(t) { const [c, w, h] = ctx2(sc); drawDemo(c, w, h, t); }, model, state, syncUI };
+  syncUI();
+  if (DEMO && !window.__noLoop) { const t0 = performance.now(); const loop = now => { window.regenDemo.draw(((now - t0) / 1000) % DEMO_DURATION); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  if (document.fonts) document.fonts.ready.then(() => { if (!DEMO) draw(); });
+})();
+</script>
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>

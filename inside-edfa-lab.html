@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the EDFA</title>
+<meta name="claude:search" content="An interactive optical-communication lab that solves the steady-state rate and propagation equations of an erbium-doped fiber amplifier along its length: pump, signal, forward and backward ASE, and the inversion. It shows the optimal fiber length, 980 nm versus 1480 nm pumping, co- versus counter-pumping, the output ASE spectrum and the noise figure. Course teaching tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+canvas.tall { aspect-ratio: 16 / 9.5; }
+body.demo canvas.tall { aspect-ratio: 16 / 9; }
+.tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 800px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grp { display: grid; gap: 8px; }
+body.nosig .o-sig { opacity: 0.4; pointer-events: none; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Inside the EDFA</h1>
+    <p>A few metres of fiber doped with erbium ions. The pump lifts ions to the upper level; the signal near 1550 nm takes the energy back by stimulated emission. Where the pump is strong the fiber is inverted and amplifies; where the pump has been used up the ions absorb the signal again. So there is a best length, and the way the pump is launched changes both the gain and the noise figure.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="Pump wavelength">
+      <button id="p980" aria-pressed="true">Pump 980 nm</button>
+      <button id="p1480" aria-pressed="false">Pump 1480 nm</button>
+    </div>
+    <div class="seg" role="group" aria-label="Pump direction">
+      <button id="dCo" aria-pressed="true">Co-pumped (with the signal)</button>
+      <button id="dCt" aria-pressed="false">Counter-pumped</button>
+    </div>
+    <div class="seg" role="group" aria-label="Signal">
+      <button id="sOn" aria-pressed="true">Signal on</button>
+      <button id="sOff" aria-pressed="false">No signal (ASE only)</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene"><canvas id="sc" class="big tall" aria-label="Powers and inversion along the erbium fiber"></canvas><div class="scene-bar"><div class="legend" id="legend"></div></div></div>
+      <div class="pair">
+        <div class="card scene"><canvas id="c1" class="small" aria-label="Output spectrum"></canvas></div>
+        <div class="card scene"><canvas id="c2" class="small" aria-label="Gain against fiber length"></canvas></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Erbium fiber and pump</p>
+        <div class="grp">
+          <div class="ctl"><label for="L">Fiber length <output id="LOut"></output></label><input id="L" type="range" min="1" max="40" step="0.5" value="15"></div>
+          <div class="ctl"><label for="pp">Pump power <output id="ppOut"></output></label><input id="pp" type="range" min="0" max="200" step="1" value="30"></div>
+        </div>
+        <p class="section-title" style="margin-top:14px">Signal</p>
+        <div class="grp">
+          <div class="ctl o-sig"><label for="ls">Signal wavelength <output id="lsOut"></output></label><input id="ls" type="range" min="1525" max="1565" step="0.5" value="1550"></div>
+          <div class="ctl o-sig"><label for="pin">Signal input power <output id="pinOut"></output></label><input id="pin" type="range" min="-40" max="5" step="0.5" value="-15"></div>
+        </div>
+      </div>
+      <div class="card"><p class="section-title">Readouts</p><div class="status" id="status"></div><dl class="readouts" id="ro"></dl></div>
+    </div>
+  </div>
+  <p class="note">Two-level steady-state model (Giles &amp; Desurvire): n₂ = Σ P_kσ_a,kΓ_k/(hν_kA) / [1/τ + Σ P_k(σ_a,k + σ_e,k)Γ_k/(hν_kA)], dP_k/dz = ±Γ_kN_t[(σ_e,k + σ_a,k)n₂ − σ_a,k]P_k + 2Γ_kσ_e,kN_tn₂hν_kΔν. Erbium density N_t = 4×10²⁴ m⁻³, doped area A = 2×10⁻¹¹ m², τ = 10 ms, Γ = 0.4 (signal) and 0.6 (pump). Absorption cross-section: illustrative alumino-silicate shape with peak 5.5×10⁻²⁵ m² at 1530 nm; emission from McCumber with ε at 1530 nm. Pump cross-sections: 980 nm σ_a = 2.2×10⁻²⁵, σ_e = 0; 1480 nm σ_a = 1.6×10⁻²⁵, σ_e = 0.5×10⁻²⁵ m². ASE in 2 nm bins from 1500 to 1580 nm, both directions, solved by relaxation. NF = (P_ASE/(hνΔν) + 1)/G in the bin at the signal. No background loss, isolators or splices.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  // ---------- shared Lecture 13 helpers ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const HNU = 1.282e-19;
+  const dB = x => 10 * Math.log10(x), lin = d => 10 ** (d / 10), mW = d => 1e-3 * lin(d);
+  const berQ = Q => 0.5 * erfc(Q / Math.SQRT2);
+  const fmtP = p => p >= 0.01 ? fmt(p, 3) : p < 1e-300 ? '0' : p < 1e-40 ? '< 10⁻⁴⁰' : fmtE(p);
+  const fmtD = v => `${v > 0.05 ? '+' : ''}${fmt(v, 1)} dBm`;
+  const okCol = (pal, b) => b <= 1.0001e-9 ? pal.ok : pal.ray;
+  const powLabel = v => v === 0 ? '1' : `10${sup(v)}`;
+  const berTxt = b => fmtP(b).startsWith('<') ? `BER ${fmtP(b)}` : `BER = ${fmtP(b)}`;
+  function panel(ctx, X, Y, W, H, title, o = {}) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(19, W / 28));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    if (title) { ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(title, fs * 0.7, fs * 0.55); }
+    return { pal, fs };
+  }
+  function note(ctx, text, W, fs, pal) { ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText(text, W - fs * 0.8, fs * 0.65); }
+  function line(ctx, pts, sx, sy, col, w, dash) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1]))); ctx.stroke(); ctx.setLineDash([]); }
+  function clipTo(ctx, B) { ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip(); }
+  function dot(ctx, x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill(); }
+  const ctx2 = cv => { const { w, h, dpr } = sizeCanvas(cv), c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, w, h]; };
+  function capAt(CAPS, t) { return CAPS.find(cc => t >= cc[0] && t < cc[1]) || CAPS[CAPS.length - 1]; }
+  // demo frame: left work area (64%) split into a main band and two lower panels; right text column
+  function demoFrame(ctx, W, H, mainFrac, drawMain, drawL, drawR, panelArgs) {
+    const pal = LIGHT; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const sw = Math.round(W * 0.64), pad = W * 0.012, h1 = Math.round(H * mainFrac), fsS = W / 100;
+    drawMain(0, 0, sw, h1, W / 88);
+    const ry = h1 + pad, rh = H - ry, bw = (sw - pad) / 2;
+    if (drawL) drawL(0, ry, bw, rh, fsS);
+    if (drawR) drawR(bw + pad, ry, bw, rh, fsS);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, h1 + pad / 2); ctx.lineTo(sw, h1 + pad / 2); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 2.6, pw = W - px - pad * 2.6;
+    demoPanel(ctx, W, H, px, pw, ...panelArgs, pal);
+  }
+
+
+  // ---------- physics ----------
+  const NT = 4e24, AREA = 2e-11, TAU = 10e-3, GS = 0.4, GP = 0.6, H = 6.626e-34, C = 3e8, KT = 0.02585;
+  const gs = (l, c, w) => Math.exp(-(((l - c) / w) ** 2));
+  const sigA = l => 5.5e-25 * gs(l, 1530, 7) + 1.6e-25 * gs(l, 1500, 18) + 2.3e-25 * gs(l, 1548, 16);
+  const sigE = l => sigA(l) * Math.exp((1239.84 / 1530 - 1239.84 / l) / KT);
+  const BINS = []; for (let l = 1500; l <= 1580.001; l += 2) BINS.push(l);
+  const DNU = l => C * 2e-9 / (l * 1e-9) ** 2;
+  function solve(st, Lm, nz = 140, iters = 10) {
+    const pumpL = st.pl, sp = pumpL === 980 ? [2.2e-25, 0] : [1.6e-25, 0.5e-25];
+    // channels: 0 pump, 1 signal, then forward ASE bins, then backward ASE bins
+    const nb = BINS.length, ch = [];
+    ch.push({ l: pumpL, sa: sp[0], se: sp[1], G: GP, dir: st.dir === 'co' ? 1 : -1, P0: st.pp * 1e-3, ase: false });
+    ch.push({ l: st.ls, sa: sigA(st.ls), se: sigE(st.ls), G: GS, dir: 1, P0: st.sig ? mW(st.pin) : 0, ase: false });
+    for (const d of [1, -1]) for (const l of BINS) ch.push({ l, sa: sigA(l), se: sigE(l), G: GS, dir: d, P0: 0, ase: true, dnu: DNU(l) });
+    ch.forEach(c => { c.hv = H * C / (c.l * 1e-9); c.a = c.sa * c.G / (c.hv * AREA); c.b = (c.sa + c.se) * c.G / (c.hv * AREA); });
+    const dz = Lm / nz, P = ch.map(() => new Float64Array(nz + 1)), n2 = new Float64Array(nz + 1);
+    const nInv = i => { let num = 0, den = 1 / TAU; for (let k = 0; k < ch.length; k++) { const p = P[k][i]; num += p * ch[k].a; den += p * ch[k].b; } return num / den; };
+    const step = (k, i, j, n) => { const c = ch[k]; const g = c.G * NT * ((c.se + c.sa) * n - c.sa); const spn = c.ase ? 2 * c.G * c.se * NT * n * c.hv * c.dnu : 0; const e = Math.exp(g * dz); P[k][j] = P[k][i] * e + (Math.abs(g) > 1e-9 ? spn * (e - 1) / g : spn * dz); };
+    for (let it = 0; it < iters; it++) {
+      for (let k = 0; k < ch.length; k++) if (ch[k].dir > 0) P[k][0] = ch[k].P0;
+      for (let i = 0; i < nz; i++) { const n = nInv(i); n2[i] = n; for (let k = 0; k < ch.length; k++) if (ch[k].dir > 0) step(k, i, i + 1, n); }
+      const old = it > 0 ? ch.map((c, k) => c.dir < 0 ? Float64Array.from(P[k]) : null) : null;
+      for (let k = 0; k < ch.length; k++) if (ch[k].dir < 0) P[k][nz] = ch[k].P0;
+      for (let i = nz; i > 0; i--) { const n = nInv(i); n2[i] = n; for (let k = 0; k < ch.length; k++) if (ch[k].dir < 0) step(k, i, i - 1, n); }
+      if (old) for (let k = 0; k < ch.length; k++) if (old[k]) for (let i = 0; i <= nz; i++) P[k][i] = 0.5 * (P[k][i] + old[k][i]);
+    }
+    n2[0] = nInv(0); n2[nz] = nInv(nz);
+    const fw = [], bw = [];
+    for (let b = 0; b < nb; b++) { fw.push(P[2 + b][nz]); bw.push(P[2 + nb + b][0]); }
+    const aseF = z => { let s = 0; for (let b = 0; b < nb; b++) s += P[2 + b][z]; return s; }, aseB = z => { let s = 0; for (let b = 0; b < nb; b++) s += P[2 + nb + b][z]; return s; };
+    const sIn = ch[1].P0, sOut = P[1][nz], G = sIn > 0 ? sOut / sIn : null;
+    const bi = Math.round((st.ls - 1500) / 2), hvS = ch[1].hv;
+    const NF = G ? (P[2 + bi][nz] / (hvS * DNU(BINS[bi])) + 1) / G : null;
+    const ntr = ch[1].sa / (ch[1].sa + ch[1].se);
+    const pumpOut = st.dir === 'co' ? P[0][nz] : P[0][0];
+    return { P, n2, nz, dz, Lm, fw, bw, aseF, aseB, G, sOut, NF, ntr, pumpOut, ch };
+  }
+  const lenCache = {};
+  function gainVsL(st) {
+    const k = JSON.stringify([st.pl, st.dir, st.pp, st.ls, st.pin, st.sig]);
+    if (!lenCache[k]) { const out = []; for (let L = 1; L <= 40; L += 1.5) { const r = solve(st, L, 70, st.dir === 'ct' ? 24 : 9); out.push([L, r.G ? dB(r.G) : dB(r.aseF(r.nz) / 1e-3)]); } lenCache[k] = out; }
+    return lenCache[k];
+  }
+  function model(st) { const r = solve(st, st.L, 140, st.dir === 'ct' ? 28 : 12); return { ...st, r, gl: gainVsL(st) }; }
+
+  // ---------- views ----------
+  function drawAlong(ctx, X, Y, W, Hh, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, Hh, '', { fontSize: o.fontSize || Math.max(13, Math.min(20, W / 54)) });
+    const r = m.r, zs = i => i * r.dz;
+    const SPL = Hh * 0.55, B = { x0: fs * 4.6, x1: W - fs * 4.4, y0: fs * 2.6, y1: SPL }, B2 = { x0: B.x0, x1: B.x1, y0: SPL + fs * 4.4, y1: Hh - fs * 3.0 };
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.05}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('Power along the erbium fiber', fs * 0.6, fs * 0.5);
+    const series = [[0, pal.ok, 'pump'], [1, pal.accent, 'signal']];
+    const ax = axes(ctx, B, [0, m.L], [-50, 30], pal, fs, '', 'power (dBm)', Hh, { xStep: niceStep(m.L, 6), yStep: 10 });
+    clipTo(ctx, B);
+    const pts = f => { const a = []; for (let i = 0; i <= r.nz; i++) a.push([zs(i), dB(Math.max(f(i), 1e-12) / 1e-3)]); return a; };
+    line(ctx, pts(i => r.aseB(i)), ax.sx, ax.sy, pal.ray, fs * 0.16, [7, 5]);
+    line(ctx, pts(i => r.aseF(i)), ax.sx, ax.sy, pal.warm, fs * 0.16);
+    line(ctx, pts(i => r.P[0][i]), ax.sx, ax.sy, pal.ok, fs * 0.22);
+    if (m.sig) line(ctx, pts(i => r.P[1][i]), ax.sx, ax.sy, pal.accent, fs * 0.24);
+    ctx.restore();
+    const lf = `700 ${fs * 0.85}px ${getFont()}`, endY = f => ax.sy(Math.max(-50, Math.min(30, dB(Math.max(f, 1e-12) / 1e-3))));
+    const tags = [[r.P[0][m.dir === 'co' ? r.nz : 0], pal.ok, 'pump', m.dir === 'co' ? 1 : 0], [r.aseF(r.nz), pal.warm, 'ASE →', 1], [r.aseB(0), pal.ray, '← ASE', 0]];
+    if (m.sig) tags.push([r.sOut, pal.accent, 'signal', 1]);
+    const right = tags.filter(t => t[3] === 1).map(t => ({ y: endY(t[0]), t })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < right.length; i++) if (right[i].y - right[i - 1].y < fs * 1.1) right[i].y = right[i - 1].y + fs * 1.1;
+    right.forEach(({ y, t }) => { ctx.fillStyle = t[1]; ctx.font = lf; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t[2], B.x1 + fs * 0.4, y); });
+    tags.filter(t => t[3] === 0).forEach(t => label(ctx, t[2], B.x0 + fs * 0.4, endY(t[0]) - fs * 0.4, 'left', 'bottom', t[1], lf, pal));
+    // inversion
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.0}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('Fraction of ions in the upper level n₂', fs * 0.6, SPL + fs * 2.2);
+    const a2 = axes(ctx, B2, [0, m.L], [0, 1], pal, fs, 'position along the erbium fiber z (m)', 'n₂', Hh, { xStep: niceStep(m.L, 6), yStep: 0.5 });
+    clipTo(ctx, B2);
+    const sx = a2.sx, sy = a2.sy;
+    for (let i = 0; i < r.nz; i++) { const n = r.n2[i]; ctx.fillStyle = n > r.ntr ? pal.ok : pal.ray; ctx.globalAlpha = 0.25; ctx.fillRect(sx(zs(i)), sy(n), sx(zs(i + 1)) - sx(zs(i)) + 0.5, sy(0) - sy(n)); }
+    ctx.globalAlpha = 1;
+    line(ctx, Array.from(r.n2, (n, i) => [zs(i), n]), sx, sy, pal.ink, fs * 0.16);
+    line(ctx, [[0, r.ntr], [m.L, r.ntr]], sx, sy, pal.muted, 1.5, [6, 5]);
+    ctx.restore();
+    label(ctx, `transparency at ${fmt(m.ls, 0)} nm: n₂ = ${fmt(r.ntr, 2)}`, B2.x1 - fs * 0.3, sy(r.ntr) - fs * 0.25, 'right', 'bottom', pal.muted, `700 ${fs * 0.75}px ${getFont()}`, pal);
+    ctx.restore();
+  }
+  function drawSpec(ctx, X, Y, W, Hh, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, Hh, 'Output spectrum (per 0.1 nm)', o);
+    const r = m.r, B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: Hh - fs * 3.0 };
+    const f = r.fw.map((p, i) => [BINS[i], dB(Math.max(p / 20, 1e-15) / 1e-3)]), b = r.bw.map((p, i) => [BINS[i], dB(Math.max(p / 20, 1e-15) / 1e-3)]);
+    const top = Math.ceil((Math.max(...f.map(p => p[1]), ...b.map(p => p[1]), m.sig ? dB(r.sOut / 1e-3) : -99) + 5) / 10) * 10;
+    const ax = axes(ctx, B, [1500, 1580], [top - 60, top], pal, fs, 'wavelength (nm)', 'dBm / 0.1 nm', Hh, { xStep: 20, yStep: 10 });
+    clipTo(ctx, B);
+    line(ctx, b, ax.sx, ax.sy, pal.ray, fs * 0.15, [6, 4]);
+    line(ctx, f, ax.sx, ax.sy, pal.warm, fs * 0.2);
+    if (m.sig) { ctx.strokeStyle = pal.accent; ctx.lineWidth = fs * 0.3; ctx.beginPath(); ctx.moveTo(ax.sx(m.ls), ax.sy(top - 60)); ctx.lineTo(ax.sx(m.ls), ax.sy(dB(r.sOut / 1e-3))); ctx.stroke(); }
+    ctx.restore();
+    note(ctx, 'dashed: backward ASE', W, fs, pal);
+    ctx.restore();
+  }
+  function drawLen(ctx, X, Y, W, Hh, m, o = {}) {
+    const { pal, fs } = panel(ctx, X, Y, W, Hh, m.sig ? 'Signal gain vs fiber length' : 'Output ASE vs fiber length', o);
+    const g = m.gl, B = { x0: fs * 3.8, x1: W - fs * 1.2, y0: fs * 2.6, y1: Hh - fs * 3.0 };
+    const mx = Math.max(...g.map(p => p[1])), mn = Math.min(...g.map(p => p[1]));
+    const top = Math.ceil((mx + 3) / 5) * 5, bot = Math.max(top - 60, Math.floor((mn - 2) / 5) * 5);
+    const ax = axes(ctx, B, [0, 40], [bot, top], pal, fs, 'erbium fiber length (m)', m.sig ? 'gain (dB)' : 'ASE out (dBm)', Hh, { xStep: 10, yStep: niceStep(top - bot, 5) });
+    clipTo(ctx, B);
+    line(ctx, g, ax.sx, ax.sy, pal.accent, fs * 0.2);
+    ctx.restore();
+    const best = g.reduce((a, b) => b[1] > a[1] ? b : a);
+    ctx.strokeStyle = pal.ok; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax.sx(best[0]), B.y0); ctx.lineTo(ax.sx(best[0]), B.y1); ctx.stroke(); ctx.setLineDash([]);
+    label(ctx, `best ≈ ${fmt(best[0], 0)} m`, ax.sx(best[0]) + fs * 0.3, B.y0 + fs * 0.3, best[0] > 30 ? 'right' : 'left', 'top', pal.ok, `700 ${fs * 0.85}px ${getFont()}`, pal);
+    const yv = m.sig ? dB(m.r.G) : dB(m.r.aseF(m.r.nz) / 1e-3);
+    dot(ctx, ax.sx(m.L), ax.sy(Math.max(bot, yv)), fs * 0.45, pal.ray);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation ----------
+  const DEMO_DURATION = 72;
+  const CAPS = [
+    [0, 12, 'Pump in, signal out', 'A 15 m erbium fiber, 30 mW of 980 nm pump launched with a −15 dBm signal at 1550 nm. The pump is absorbed along the fiber; the signal grows by stimulated emission; ASE travels both ways.'],
+    [12, 24, 'The pump makes the inversion', 'With little pump, most ions stay in the ground state and the fiber absorbs the signal. Raising the pump lifts n₂ above the transparency line and the gain appears, first near the input.'],
+    [24, 36, 'Too long a fiber absorbs again', 'Make the fiber longer. Once the pump is used up, n₂ falls below transparency and the last metres absorb the signal. The gain has a maximum at an optimal length.'],
+    [36, 48, 'Counter-pumping', 'Launch the pump from the far end. The input end is now weakly inverted, so more noise is added where the signal is weakest: the noise figure rises. The gain is about the same, but the noise figure rises from 3.5 to 4.8 dB. Counter-pumping suits power boosters, where output power matters more than noise.'],
+    [48, 60, '1480 nm pumping', 'A 1480 nm pump is inside the erbium band: it also causes stimulated emission back down, so the inversion cannot pass ~0.75. The noise figure is worse than with 980 nm, but 1480 nm lasers are powerful and efficient.'],
+    [60, 72, 'No signal: the ASE spectrum', 'Remove the signal. The pump energy all goes into ASE, peaking at 1530 nm, and the backward ASE leaving the input is as strong as the forward one. This is why EDFAs have isolators at both ends.'],
+  ];
+  function demoState(t) {
+    const st = { pl: 980, dir: 'co', sig: true, L: 15, pp: 30, ls: 1550, pin: -15 };
+    if (t < 12) return st;
+    if (t < 24) { st.pp = Math.round(2 + 28 * ease(Math.min(1, (t - 13) / 9))); return st; }
+    if (t < 36) { st.L = Math.round(2 * (15 + 25 * Math.sin(PI * Math.min(1, (t - 25) / 10)))) / 2; return st; }
+    if (t < 48) { st.dir = 'ct'; return st; }
+    if (t < 60) { st.pl = 1480; return st; }
+    st.sig = false; return st;
+  }
+  const cache = {};
+  function demoModel(st) { const k = JSON.stringify(st); if (!cache[k]) cache[k] = model(st); return cache[k]; }
+  function drawDemo(ctx, W, Hh, t) {
+    const st = demoState(t), m = demoModel(st), r = m.r, cap = capAt(CAPS, t);
+    const rows = [['Pump', `${m.pp} mW at ${m.pl} nm, ${m.dir === 'co' ? 'co' : 'counter'}`], ['Erbium fiber', `${fmt(m.L, 1)} m`], m.sig ? ['Gain', `${fmt(dB(r.G), 1)} dB`] : ['Signal', 'off'], m.sig ? ['Noise figure', `${fmt(dB(r.NF), 1)} dB`] : ['Forward ASE', fmtD(dB(r.aseF(r.nz) / 1e-3))], ['Backward ASE', fmtD(dB(r.aseB(0) / 1e-3))]];
+    demoFrame(ctx, W, Hh, 0.56,
+      (x, y, w, h, fs) => drawAlong(ctx, x, y, w, h, m, { fontSize: fs }),
+      (x, y, w, h, fs) => drawSpec(ctx, x, y, w, h, m, { fontSize: fs }),
+      (x, y, w, h, fs) => drawLen(ctx, x, y, w, h, m, { fontSize: fs }),
+      ['Inside the EDFA', ['dP/dz = Γ N_t [(σ_e + σ_a) n₂ − σ_a] P', 'n₂ set by pump and signal'], rows, null, cap, 'Two-level model, N_t 4×10²⁴ m⁻³, τ 10 ms, illustrative cross-sections.']);
+  }
+
+  // ---------- app ----------
+  const sc = $('sc'), c1 = $('c1'), c2 = $('c2');
+  const state = { pl: 980, dir: 'co', sig: true, L: 15, pp: 30, ls: 1550, pin: -15 };
+  let cur;
+  const ro = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const SL = [['L', v => `${fmt(v, 1)} m`], ['pp', v => `${fmt(v, 0)} mW`], ['ls', v => `${fmt(v, 1)} nm`], ['pin', fmtD]];
+  function syncUI() {
+    const m = cur = model(state), r = m.r;
+    document.body.classList.toggle('nosig', !state.sig);
+    $('p980').setAttribute('aria-pressed', String(state.pl === 980)); $('p1480').setAttribute('aria-pressed', String(state.pl === 1480));
+    $('dCo').setAttribute('aria-pressed', String(state.dir === 'co')); $('dCt').setAttribute('aria-pressed', String(state.dir === 'ct'));
+    $('sOn').setAttribute('aria-pressed', String(state.sig)); $('sOff').setAttribute('aria-pressed', String(!state.sig));
+    for (const [id, f] of SL) { $(id).value = state[id]; $(id + 'Out').textContent = f(state[id]); }
+    $('legend').innerHTML = '<span><i style="background:var(--ok)"></i>pump</span><span><i style="background:var(--accent)"></i>signal</span><span><i style="background:var(--warm)"></i>forward ASE (total)</span><span><i style="background:var(--ray)"></i>backward ASE (total)</span>';
+    const best = m.gl.reduce((a, b) => b[1] > a[1] ? b : a);
+    const absorbing = r.n2[r.nz] < r.ntr;
+    $('ro').innerHTML = (state.sig ? ro('Signal out', fmtD(dB(r.sOut / 1e-3))) + ro('Gain', `${fmt(dB(r.G), 2)} dB`) + ro('Noise figure', `${fmt(dB(r.NF), 2)} dB`) : '') + ro('Forward ASE out', fmtD(dB(r.aseF(r.nz) / 1e-3))) + ro('Backward ASE out', fmtD(dB(r.aseB(0) / 1e-3))) + ro('Pump left', fmtD(dB(Math.max(r.pumpOut, 1e-12) / 1e-3))) + ro('n₂ at input / output', `${fmt(r.n2[0], 2)} / ${fmt(r.n2[r.nz], 2)}`) + ro('Best length here', `${fmt(best[0], 0)} m`);
+    const s = $('status');
+    if (absorbing) { s.className = 'status hot'; s.innerHTML = `The last part absorbs<small>n₂ falls below ${fmt(r.ntr, 2)} before the end: the fiber is too long for this pump.</small>`; }
+    else if (state.sig && dB(r.G) < 0) { s.className = 'status hot'; s.innerHTML = 'Net loss<small>Not enough pump to invert the fiber.</small>'; }
+    else { s.className = 'status ok'; s.innerHTML = `Inverted along the whole fiber<small>${r.pumpOut > 1e-3 ? 'Pump is left over: a longer fiber would give more gain.' : 'Nearly all the pump is used.'}</small>`; }
+    if (state.sig) setTiles([['Gain', `${fmt(dB(r.G), 1)} dB`, dB(r.G) > 0 ? 'ok' : 'ray'], ['Signal out', fmtD(dB(r.sOut / 1e-3))], ['Noise figure', `${fmt(dB(r.NF), 1)} dB`, dB(r.NF) > 5 ? 'ray' : 'warm'], ['Best length', `${fmt(best[0], 0)} m`]]);
+    else setTiles([['Forward ASE', fmtD(dB(r.aseF(r.nz) / 1e-3)), 'warm'], ['Backward ASE', fmtD(dB(r.aseB(0) / 1e-3)), 'ray'], ['Pump left', fmtD(dB(Math.max(r.pumpOut, 1e-12) / 1e-3))], ['n₂ at input', fmt(r.n2[0], 2)]]);
+    draw();
+  }
+  function draw() {
+    if (DEMO) return;
+    const m = cur;
+    let [c, w, h] = ctx2(sc); drawAlong(c, 0, 0, w, h, m);
+    [c, w, h] = ctx2(c1); drawSpec(c, 0, 0, w, h, m);
+    [c, w, h] = ctx2(c2); drawLen(c, 0, 0, w, h, m);
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); }); } };
+  for (const [id] of SL) $(id).addEventListener('input', e => { state[id] = +e.target.value; later(); });
+  $('p980').addEventListener('click', () => { state.pl = 980; later(); }); $('p1480').addEventListener('click', () => { state.pl = 1480; later(); });
+  $('dCo').addEventListener('click', () => { state.dir = 'co'; later(); }); $('dCt').addEventListener('click', () => { state.dir = 'ct'; later(); });
+  $('sOn').addEventListener('click', () => { state.sig = true; later(); }); $('sOff').addEventListener('click', () => { state.sig = false; later(); });
+  window.addEventListener('resize', () => draw());
+  window.edfaDemo = { duration: DEMO_DURATION, draw(t) { const [c, w, h] = ctx2(sc); drawDemo(c, w, h, t); }, model, state, syncUI };
+  syncUI();
+  if (DEMO && !window.__noLoop) { const t0 = performance.now(); const loop = now => { window.edfaDemo.draw(((now - t0) / 1000) % DEMO_DURATION); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  if (document.fonts) document.fonts.ready.then(() => { if (!DEMO) draw(); });
+})();
+</script>
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
