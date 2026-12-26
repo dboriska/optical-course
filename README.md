@@ -11,7 +11,7 @@ Each lab is a single HTML page that runs in any browser, on a laptop or a phone,
 | Page | What it is |
 |---|---|
 | `index.html` | Home page: one square tile per lecture |
-| `lecture-02.html` … `lecture-10.html` | One page per lecture, listing its labs with a short description |
+| `lecture-02.html` … `lecture-12.html` | One page per lecture, listing its labs with a short description |
 | `*.html` in the root | The labs themselves. The home page and lecture pages link to these. |
 | `lecture02/` … `lecture12/` | A copy of each lecture's labs, plus a `movies/` folder with the animations for slides |
 
@@ -82,6 +82,9 @@ The labs in the root and in the lecture folders are identical copies. Both work 
 | [Receiver Noise: PIN and APD](receiver-noise-lab.html): noise budget of the front end, SNR vs power (thermal vs shot regime), APD excess noise and optimum gain, avalanche cascade Monte Carlo | `receiver-noise.mp4` |
 | [Counting Photons: Shot Noise and the Quantum Limit](photon-counting-lab.html): Poisson photon counts, SNR = N̄, quantum limit BER = ½e^(−N̄₁) vs real receivers | `photon-counting.mp4` |
 | [Sensitivity, Power Penalty and Reach](sensitivity-reach-lab.html): sensitivity vs bit rate, PIN vs APD, extinction-ratio penalty, RIN penalty and error floor, reach in km | `sensitivity-reach.mp4` |
+| [Eye Diagram Builder](eye-diagram-lab.html): bit slots folded into an eye, vertical and horizontal openings, Q from the eye, attenuation, receiver bandwidth (ISI) and noise | `eye-diagram.mp4` |
+| [Timing Jitter](timing-jitter-lab.html): random sampling-time error on a cos² pulse, current drop and jitter noise, jittered eye crossings, penalty vs Bτ_j and the error floor | `timing-jitter.mp4` |
+| [Degradation Stack](degradation-stack-lab.html): extinction ratio, RIN, jitter, reflections and ISI stacked in any order; effect on the eye and levels, penalty waterfall, BER vs power | `degradation-stack.mp4` |
 
 ### Lecture 12 · Optical Amplifiers
 | Lab | Movie |
