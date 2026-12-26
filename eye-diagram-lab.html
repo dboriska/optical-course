@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eye Diagram Builder</title>
+<meta name="claude:search" content="An interactive eye diagram builder for optical communication: a received bit stream is cut into one-bit slots that pile onto a scope screen until the eye appears. Sliders set link attenuation, receiver bandwidth and noise; the eye is annotated with vertical and horizontal openings, Q and BER.">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: bit stream on top, the eye screen and the histogram at the sampling instant below; Q vs attenuation and BER vs power under it; controls on the right */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.btnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btnrow button { font-size: 1.05rem; padding: 10px 12px; }
+.chk { display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: 1.05rem; margin-top: 12px; }
+.chk input { width: 20px; height: 20px; accent-color: var(--accent); }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Eye Diagram Builder</h1>
+    <p>An eye diagram is not a new signal. It is the received bit stream cut into one-bit slots, with every slot laid on top of the others on the same screen. Ones pile up at the top, zeros at the bottom, and the transitions cross at the slot edges. The open space in the middle, the <b>eye</b>, shows how much noise margin (vertical) and timing margin (horizontal) the receiver has.</p>
+  </header>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene">
+        <canvas id="sc" class="big" aria-label="Received bit stream with a one-bit window that cuts out each slot, the eye diagram built from the slots, and the histogram of the samples at the decision instant"></canvas>
+        <div class="scene-bar">
+          <div class="legend"><span><i style="background:var(--accent)"></i>"1" slots</span><span><i style="background:var(--ok)"></i>"0" slots</span><span><i style="background:var(--ray)"></i>slot being cut, crossing spread</span></div>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card scene"><canvas id="qa" class="small" aria-label="Q factor against link attenuation on a log scale"></canvas></div>
+        <div class="card scene"><canvas id="bp" class="small" aria-label="Bit error ratio against received power"></canvas></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Build the eye</p>
+        <div class="btnrow">
+          <button id="bStep">Step one bit</button>
+          <button id="bPlay" aria-pressed="true">Play</button>
+          <button id="bFast" aria-pressed="false">Fast</button>
+          <button id="bClear">Clear</button>
+        </div>
+        <p class="hint" id="nHint" style="margin:8px 0 0"></p>
+        <label class="chk"><input type="checkbox" id="ann" checked> Show eye measurements</label>
+      </div>
+      <div class="card">
+        <p class="section-title">Link</p>
+        <div class="ctl">
+          <label for="att">Attenuation <output id="attOut"></output></label>
+          <input id="att" type="range" min="0" max="26" step="0.5" value="13">
+          <span class="hint" id="attHint"></span>
+        </div>
+        <p class="section-title" style="margin-top:14px">Receiver</p>
+        <div class="ctl">
+          <label for="bw">Bandwidth f₃dB <output id="bwOut"></output></label>
+          <input id="bw" type="range" min="0.3" max="1.5" step="0.05" value="0.75">
+          <span class="hint">A slow receiver smears each bit into its neighbours (intersymbol interference).</span>
+        </div>
+        <div class="ctl" style="margin-top:8px">
+          <label for="sig">Thermal noise σ_T <output id="sigOut"></output></label>
+          <input id="sig" type="range" min="0.5" max="8" step="0.05" value="2.57">
+        </div>
+      </div>
+      <div class="card">
+        <p class="section-title">Readouts</p>
+        <dl class="readouts">
+          <dt>"1" level I₁ = 2RP</dt><dd id="rI1"></dd>
+          <dt>Q from the formula</dt><dd id="rQa"></dd>
+          <dt>Q measured on the eye</dt><dd id="rQm"></dd>
+          <dt>BER = ½ erfc(Q/√2)</dt><dd id="rBer"></dd>
+          <div class="sep"></div>
+          <dt>Vertical opening</dt><dd id="rH"></dd>
+          <dt>Horizontal opening</dt><dd id="rW"></dd>
+          <dt>Crossing spread (rms)</dt><dd id="rX"></dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">10 Gb/s NRZ, transmitter average power −2 dBm with r_ex = 0, PIN receiver with R = 1 A/W, thermal-noise limited (slides 52–53, 62–65). The receiver is a Gaussian filter with 3-dB bandwidth f₃dB. Eye measurements use the samples at the slot centre and the threshold crossings at the slot edges: vertical opening = (μ₁ − 3σ₁) − (μ₀ + 3σ₀), horizontal opening = T − 6σ_crossing. Q = (μ₁ − μ₀)/(σ₁ + σ₀). In the formula, intersymbol interference counts as extra Gaussian spread on both levels. The scope rescales to the "1" level, so a weaker signal makes the same noise look bigger.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+
+  // ---------- shared eye-diagram engine (Lecture 10, Part 8 labs) ----------
+  // Bit k is centred at t = k. The eye window is one bit slot, u in [-0.5, 0.5], plus a thin margin EM on each side.
+  const SQ2 = Math.SQRT2;
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const Phi = x => 0.5 * erfc(-x / SQ2);
+  const berQ = q => 0.5 * erfc(q / SQ2);
+  function hashU(n, seed) { let x = Math.imul((n | 0) ^ seed, 374761393) ^ 0x5bd1e995; x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16; x = Math.imul(x ^ (x >>> 15), 2246822519); x ^= x >>> 13; return (x >>> 0) / 4294967296; }
+  const gaussH = (n, seed) => Math.sqrt(-2 * Math.log(hashU(2 * n + 1, seed) + 1e-12)) * Math.cos(2 * Math.PI * hashU(2 * n + 2, seed));
+  const bitH = (k, seed) => hashU(k * 7 + 900001, seed) < 0.5 ? 1 : 0;
+  // smooth noise, unit variance, knots every `sp` bit periods (cosine interpolation)
+  function smoothNoise(t, sp, seed) {
+    const g = t / sp, j = Math.floor(g), f = g - j, w = (1 - Math.cos(Math.PI * f)) / 2;
+    const a = gaussH(j, seed), b = gaussH(j + 1, seed);
+    return (a * (1 - w) + b * w) / Math.sqrt((1 - w) ** 2 + w * w);
+  }
+  // Catmull-Rom weights, normalised so the interpolated noise keeps unit variance (no flat spots at the knots)
+  function crW(t) { const t2 = t * t, t3 = t2 * t, w = [(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2], n = Math.hypot(...w); return w.map(x => x / n); }
+  // NRZ bit through a Gaussian receiver filter with 3-dB bandwidth f3 (in units of the bit rate B)
+  const sigF = f3 => Math.sqrt(Math.log(2)) / (2 * Math.PI * f3);
+  const nrzP = (t, sf) => Phi((t + 0.5) / sf) - Phi((t - 0.5) / sf);
+  function isiSums(f3) { // p0 (centre value of an isolated 1), S1 = Σ p_j, S2 = Σ p_j² over neighbours j ≠ 0
+    const sf = sigF(f3); let S1 = 0, S2 = 0;
+    for (let j = 1; j <= 6; j++) { const p = nrzP(j, sf); S1 += 2 * p; S2 += 2 * p * p; }
+    return { p0: nrzP(0, sf), S1, S2, sf };
+  }
+
+  const EM = 0.12, UW = 1 + 2 * EM;
+  const uOf = (i, NX) => -0.5 - EM + UW * i / (NX - 1);
+  function Eye(NX = 300, NY = 190) {
+    const E = { NX, NY, d: new Float32Array(NX * NY), n: 0, lo: -0.45, hi: 1.45, recent: [], NH: 110, thr: 0.5 };
+    E.clear = () => {
+      E.d.fill(0); E.n = 0; E.recent = [];
+      E.s = { w1: 0, s1: 0, q1: 0, w0: 0, s0: 0, q0: 0, h1: new Float32Array(E.NH), h0: new Float32Array(E.NH), wx: 0, sx: 0, qx: 0, hx: new Float32Array(80), mn1: Infinity, mx0: -Infinity };
+    };
+    E.setRange = (lo, hi) => { if (lo !== E.lo || hi !== E.hi) { E.lo = lo; E.hi = hi; E.clear(); } };
+    E.decay = f => { if (f >= 1) return; const d = E.d; for (let i = 0; i < d.length; i++) d[i] *= f; const s = E.s; for (const k of ['w1', 's1', 'q1', 'w0', 's0', 'q0', 'wx', 'sx', 'qx']) s[k] *= f; for (const a of [s.h1, s.h0, s.hx]) for (let i = 0; i < a.length; i++) a[i] *= f; E.n *= f; };
+    // vals: NX samples across the window; bit: value of this slot; keep: store as a crisp recent trace
+    E.add = (vals, bit, keep, meta) => {
+      const { NX, NY, d, lo, hi } = E, ky = (NY - 1) / (hi - lo);
+      let yp = (vals[0] - lo) * ky;
+      for (let i = 1; i < NX; i++) {
+        const y = (vals[i] - lo) * ky, a = Math.min(yp, y), b = Math.max(yp, y);
+        const ja = Math.max(0, Math.floor(a)), jb = Math.min(NY - 1, Math.floor(b)), wgt = 1 / (jb - ja + 1);
+        if (b >= 0 && a <= NY - 1) for (let j = ja; j <= jb; j++) d[j * NX + i] += wgt;
+        yp = y;
+      }
+      E.n++;
+      const s = E.s, ic = (NX - 1) / 2, vc = (vals[Math.floor(ic)] + vals[Math.ceil(ic)]) / 2;
+      const hb = Math.floor((vc - lo) / (hi - lo) * E.NH);
+      if (bit) { s.w1++; s.s1 += vc; s.q1 += vc * vc; if (hb >= 0 && hb < E.NH) s.h1[hb]++; s.mn1 = Math.min(s.mn1, vc); }
+      else { s.w0++; s.s0 += vc; s.q0 += vc * vc; if (hb >= 0 && hb < E.NH) s.h0[hb]++; s.mx0 = Math.max(s.mx0, vc); }
+      for (let i = 1; i < NX; i++) { // crossings of the threshold near the slot edges
+        const a = vals[i - 1] - E.thr, b = vals[i] - E.thr; if (a * b > 0 || a === b) continue;
+        const u = uOf(i - 1, NX) + (uOf(i, NX) - uOf(i - 1, NX)) * a / (a - b);
+        const dx = u < 0 ? u + 0.5 : u - 0.5; if (Math.abs(dx) > 0.4) continue;
+        s.wx++; s.sx += dx; s.qx += dx * dx; const xb = Math.floor((dx + 0.4) / 0.8 * 80); if (xb >= 0 && xb < 80) s.hx[xb]++;
+      }
+      if (keep) { E.recent.push({ v: Float32Array.from(vals), bit, meta }); if (E.recent.length > 40) E.recent.shift(); }
+    };
+    E.stats = () => {
+      const s = E.s, m1 = s.s1 / s.w1, m0 = s.s0 / s.w0;
+      const sd1 = Math.sqrt(Math.max(0, s.q1 / s.w1 - m1 * m1)), sd0 = Math.sqrt(Math.max(0, s.q0 / s.w0 - m0 * m0));
+      const mx = s.sx / s.wx, sdx = Math.sqrt(Math.max(0, s.qx / s.wx - mx * mx));
+      return { m1, m0, sd1, sd0, Q: (m1 - m0) / (sd1 + sd0), height: (m1 - 3 * sd1) - (m0 + 3 * sd0), sdx, width: 1 - 6 * sdx, n1: s.w1, n0: s.w0, nx: s.wx, ok: s.w1 > 20 && s.w0 > 20 };
+    };
+    let off = null, lut = null, lutKey = '';
+    E.draw = (ctx, x, y, w, h, pal, gain = 1) => {
+      const { NX, NY, d } = E;
+      if (!off) { off = document.createElement('canvas'); off.width = NX; off.height = NY; }
+      const key = pal.bg + pal.accent + pal.ink;
+      if (key !== lutKey) {
+        lutKey = key; lut = new Uint8ClampedArray(256 * 4);
+        const hex = c => { const m = c.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? [1, 2, 3].map(i => parseInt(m[i], 16)) : [128, 128, 128]; };
+        const A = hex(pal.bg), B = hex(pal.accent), C = hex('#0a2a55'), D = hex('#000814');
+        for (let i = 0; i < 256; i++) {
+          const u = i / 255; let c;
+          if (u < 0.55) { const f = u / 0.55; c = A.map((a, j) => a + (B[j] - a) * f); }
+          else if (u < 0.85) { const f = (u - 0.55) / 0.3; c = B.map((b, j) => b + (C[j] - b) * f); }
+          else { const f = (u - 0.85) / 0.15; c = C.map((cc, j) => cc + (D[j] - cc) * f); }
+          lut.set([c[0], c[1], c[2], i === 0 ? 0 : 255], i * 4);
+        }
+      }
+      let mx = 0; for (let i = 0; i < d.length; i++) if (d[i] > mx) mx = d[i];
+      const img = off.getContext('2d').createImageData(NX, NY), px = img.data;
+      if (mx > 0) {
+        const top = Math.max(1, mx) / gain;
+        for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+          const v = d[j * NX + i]; if (v <= 0) continue;
+          const k = Math.min(255, Math.max(1, Math.round(255 * Math.pow(Math.min(1, v / top), 0.42)))), o = ((NY - 1 - j) * NX + i) * 4;
+          px[o] = lut[k * 4]; px[o + 1] = lut[k * 4 + 1]; px[o + 2] = lut[k * 4 + 2]; px[o + 3] = 255;
+        }
+      }
+      off.getContext('2d').putImageData(img, 0, 0);
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, x, y, w, h); ctx.restore();
+    };
+    E.clear();
+    return E;
+  }
+
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+
+  // ---------- physics ----------
+  const PTX = -2, NX = 300, SEEDB = 17, SEEDN = 91;
+  function model(st) {
+    const P = PTX - st.A, Puw = 1000 * 10 ** (P / 10), I1 = 2 * Puw;     // R = 1 A/W, r_ex = 0 → I₁ = 2RP (µA)
+    const { p0, S1, S2, sf } = isiSums(st.f3);
+    const sIsi = I1 * Math.sqrt(S2) / 2, sTot = Math.sqrt(st.sig ** 2 + sIsi ** 2);
+    const Q = I1 * p0 / (2 * sTot);
+    return { ...st, P, Puw, I1, p0, S1, S2, sf, sIsi, Q, ber: berQ(Q), thr: I1 * (p0 + S1) / 2 };
+  }
+  const Qof = (A, f3, sig) => model({ A, f3, sig }).Q;
+  // pulse table for one slot: column m = neighbour offset (−4..4), row i = sample across the window
+  let tab = null;
+  function tables(m) {
+    const n = Math.max(2, Math.min(12, Math.round(1 / (0.9 * m.sf))));
+    const key = m.sf.toFixed(5);
+    if (tab && tab.key === key) return tab;
+    const P = []; for (let o = -4; o <= 4; o++) { const a = new Float32Array(NX); for (let i = 0; i < NX; i++) a[i] = nrzP(uOf(i, NX) - o, m.sf); P.push(a); }
+    const J = new Int16Array(NX), Wt = new Float32Array(NX * 4);
+    for (let i = 0; i < NX; i++) { const g = (uOf(i, NX) + 1) * n + 0.5, j = Math.floor(g), w = crW(g - j); J[i] = j; Wt.set(w, 4 * i); }
+    return (tab = { key, P, n, J, Wt });
+  }
+  const knot = new Float32Array(64);
+  function trace(m, k, out) {
+    const T = tables(m), bits = []; for (let o = -4; o <= 4; o++) bits.push(bitH(k + o, SEEDB));
+    const base = (k - 1) * T.n - 1; for (let j = 0; j < T.J[NX - 1] + 4; j++) knot[j] = gaussH(base + j, SEEDN);
+    for (let i = 0; i < NX; i++) {
+      let v = 0; for (let o = 0; o < 9; o++) if (bits[o]) v += T.P[o][i];
+      const j = T.J[i], w = T.Wt;
+      out[i] = m.I1 * v + m.sig * (knot[j] * w[4 * i] + knot[j + 1] * w[4 * i + 1] + knot[j + 2] * w[4 * i + 2] + knot[j + 3] * w[4 * i + 3]);
+    }
+    return bits[4];
+  }
+  // the same waveform along the stream (for the top panel)
+  function streamAt(m, t) {
+    const k0 = Math.round(t); let v = 0;
+    for (let o = -4; o <= 4; o++) if (bitH(k0 + o, SEEDB)) v += nrzP(t - k0 - o, m.sf);
+    const T = tables(m), g = t * T.n + 0.5, j = Math.floor(g), w = crW(g - j);
+    return m.I1 * v + m.sig * (gaussH(j - 1, SEEDN) * w[0] + gaussH(j, SEEDN) * w[1] + gaussH(j + 1, SEEDN) * w[2] + gaussH(j + 2, SEEDN) * w[3]);
+  }
+
+  // ---------- simulation (shared by the app and the movie) ----------
+  const eye = Eye(NX, 190), buf = new Float32Array(NX);
+  const sim = { pos: 0, kDone: -1, kF: 1000000, acc: 0, vis: 0, rate: 0.7, mode: 'slow', stopAt: Infinity };
+  function resetSim() { eye.clear(); sim.pos = 0; sim.kDone = -1; sim.kF = 1000000; sim.acc = 0; sim.vis = 0; }
+  function setScope(m) { eye.setRange(-0.45 * m.I1, 1.45 * m.I1); eye.thr = m.thr; }
+  function step(m, dt, half) {
+    setScope(m);
+    if (sim.mode === 'slow') {
+      sim.pos = Math.min(sim.stopAt, sim.pos + dt * sim.rate);
+      while (sim.kDone + 1 + 0.9 <= sim.pos) { sim.kDone++; const b = trace(m, sim.kDone, buf); eye.add(buf, b, true, sim.kDone); }
+      sim.vis = sim.pos;
+    } else if (sim.mode === 'fast') {
+      eye.decay(0.5 ** (dt / (half || 0.8)));
+      sim.acc += dt * 2500; const n = Math.floor(sim.acc); sim.acc -= n;
+      for (let i = 0; i < n; i++) { const b = trace(m, ++sim.kF, buf); eye.add(buf, b, false); }
+      sim.vis += dt * 3;
+    }
+  }
+
+  // ---------- main scene ----------
+  function drawScene(ctx, X, Y, W, H, m, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(15, Math.min(22, W / 44));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const lo = eye.lo, hi = eye.hi, xL = fs * 3.8, xR = W - fs * 0.8;
+    // --- stream panel
+    const sy0 = fs * 2.3, sy1 = H * 0.30;
+    const ssy = v => sy1 - (sy1 - sy0) * (v - lo) / (hi - lo);
+    let c, phi = 0, cutK = null;
+    if (sim.mode === 'slow') { const k = Math.floor(sim.vis); phi = sim.vis - k; c = (k - 1) + ease(Math.min(1, phi / 0.3)); cutK = k; }
+    else c = sim.vis;
+    const span = 11, scX = xL + (xR - xL) * 0.78;                   // scissors position on screen
+    const stx = t => scX + (t - c) * (xR - xL) / span;
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Received bit stream', xL, fs * 0.5);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.85}px ${getFont()}`; ctx.textAlign = 'right';
+    ctx.fillText(sim.mode === 'fast' ? 'cutting 2,500 slots per second' : 'the window cuts one bit slot', xR, fs * 0.6);
+    ctx.save(); ctx.beginPath(); ctx.rect(xL, sy0 - fs * 0.2, xR - xL, sy1 - sy0 + fs * 0.4); ctx.clip();
+    for (let k = Math.floor(c - span); k <= c + span; k++) {
+      const x = stx(k - 0.5); ctx.strokeStyle = pal.line; ctx.setLineDash([2, 5]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, sy0); ctx.lineTo(x, sy1); ctx.stroke(); ctx.setLineDash([]);
+      const b = bitH(k, SEEDB); ctx.fillStyle = b ? pal.accent : pal.ok; ctx.font = `700 ${fs * 0.85}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(String(b), stx(k), sy0);
+    }
+    ctx.strokeStyle = pal.ink; ctx.lineWidth = 2; ctx.beginPath();
+    const tA = c - (scX - xL) / (xR - xL) * span, tB = tA + span;
+    for (let i = 0; i <= 600; i++) { const t = tA + (tB - tA) * i / 600, v = streamAt(m, t); i ? ctx.lineTo(stx(t), ssy(v)) : ctx.moveTo(stx(t), ssy(v)); }
+    ctx.stroke();
+    ctx.restore();
+    // the window (scissors)
+    const wx0 = stx(c - 0.5 - EM), wx1 = stx(c + 0.5 + EM);
+    const hl = sim.mode === 'slow' && phi >= 0.3 && phi < 0.9;
+    ctx.fillStyle = pal.ray; ctx.globalAlpha = hl ? 0.13 : 0.06; ctx.fillRect(wx0, sy0 - fs * 0.15, wx1 - wx0, sy1 - sy0 + fs * 0.3); ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.ray; ctx.lineWidth = hl ? 3 : 2; ctx.strokeRect(wx0, sy0 - fs * 0.15, wx1 - wx0, sy1 - sy0 + fs * 0.3);
+    ctx.fillStyle = pal.ray; ctx.font = `700 ${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('one bit slot T', (wx0 + wx1) / 2, sy1 + fs * 0.25);
+    // --- eye panel + histogram
+    const ey0 = H * 0.30 + fs * 2.6, ey1 = H - fs * 2.2, ex0 = xL, ex1 = W * 0.70, p0 = ex1 + fs * 1.2, p1 = xR;
+    const eux = u => ex0 + (ex1 - ex0) * (u + 0.5 + EM) / UW, evy = v => ey1 - (ey1 - ey0) * (v - lo) / (hi - lo);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('Eye diagram: every slot on one screen', ex0, ey0 - fs * 0.35);
+    ctx.fillText('Samples at the centre', p0, ey0 - fs * 0.35);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(ex0, ey0, ex1 - ex0, ey1 - ey0); ctx.strokeRect(p0, ey0, p1 - p0, ey1 - ey0);
+    // margins outside the slot
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.08; ctx.fillRect(ex0, ey0, eux(-0.5) - ex0, ey1 - ey0); ctx.fillRect(eux(0.5), ey0, ex1 - eux(0.5), ey1 - ey0); ctx.globalAlpha = 1;
+    // y ticks in µA
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.78}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const ys = niceStep(hi - lo, 4);
+    for (let v = Math.ceil(lo / ys) * ys; v <= hi; v += ys) { ctx.strokeStyle = pal.line; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(ex0, evy(v)); ctx.lineTo(ex1, evy(v)); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillText(String(+v.toFixed(1)), ex0 - fs * 0.25, evy(v)); }
+    ctx.save(); ctx.translate(fs * 0.7, (ey0 + ey1) / 2); ctx.rotate(-PI / 2); ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.85}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('current (µA)', 0, 0); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(ex0, ey0, ex1 - ex0, ey1 - ey0); ctx.clip();
+    eye.draw(ctx, ex0, ey0, ex1 - ex0, ey1 - ey0, pal);
+    // crisp recent traces while the eye is still sparse
+    const fade = Math.max(0, Math.min(1, (60 - eye.n) / 45));
+    if (fade > 0) eye.recent.forEach((r, idx) => {
+      ctx.strokeStyle = r.bit ? pal.accent : pal.ok; ctx.globalAlpha = fade * (0.35 + 0.65 * (idx + 1) / eye.recent.length); ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let i = 0; i < NX; i++) { const x = eux(uOf(i, NX)), y = evy(r.v[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke(); ctx.globalAlpha = 1;
+    });
+    ctx.restore();
+    // the slot in flight
+    if (sim.mode === 'slow' && phi >= 0.45 && phi < 0.9 && cutK !== null) {
+      const f = ease((phi - 0.45) / 0.4); trace(m, cutK, buf);
+      const ax0 = wx0, ax1 = wx1, bx0 = ex0, bx1 = ex1;
+      const X0 = ax0 + (bx0 - ax0) * f, X1 = ax1 + (bx1 - ax1) * f;
+      const Y0 = sy0 + (ey0 - sy0) * f, Y1 = sy1 + (ey1 - sy1) * f;
+      ctx.strokeStyle = pal.ray; ctx.lineWidth = 3.5; ctx.beginPath();
+      for (let i = 0; i < NX; i++) { const x = X0 + (X1 - X0) * i / (NX - 1), y = Y1 - (Y1 - Y0) * (buf[i] - lo) / (hi - lo); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('−T/2', eux(-0.5), ey1 + fs * 0.3); ctx.fillText('0', eux(0), ey1 + fs * 0.3); ctx.fillText('+T/2', eux(0.5), ey1 + fs * 0.3);
+    ctx.fillText('time in the slot →', eux(-0.25), ey1 + fs * 0.3);
+    // measurements
+    const S = eye.stats(), show = (opts.ann !== undefined ? opts.ann : state.ann) && S.ok && eye.n > 120;
+    if (show) {
+      const mid = (S.m1 + S.m0) / 2, lf = `700 ${fs * 0.82}px ${getFont()}`;
+      ctx.save(); ctx.beginPath(); ctx.rect(ex0, ey0, ex1 - ex0, ey1 - ey0); ctx.clip();
+      // crossing spread at the slot edges
+      if (S.nx > 20 && S.height > 0) for (const e of [-0.5, 0.5]) { ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.18; ctx.fillRect(eux(e - 3 * S.sdx), ey0, eux(e + 3 * S.sdx) - eux(e - 3 * S.sdx), ey1 - ey0); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = pal.ink; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(eux(0), ey0); ctx.lineTo(eux(0), ey1); ctx.stroke(); ctx.setLineDash([]);
+      const arrow = (xa, ya, xb, yb, col) => {
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
+        const hd = (x, y, ang) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - fs * 0.55 * Math.cos(ang - 0.45), y - fs * 0.55 * Math.sin(ang - 0.45)); ctx.lineTo(x - fs * 0.55 * Math.cos(ang + 0.45), y - fs * 0.55 * Math.sin(ang + 0.45)); ctx.fill(); };
+        const ang = Math.atan2(yb - ya, xb - xa); hd(xb, yb, ang); hd(xa, ya, ang + PI);
+      };
+      const top = S.m1 - 3 * S.sd1, bot = S.m0 + 3 * S.sd0;
+      if (S.height > 0) arrow(eux(0.1), evy(bot), eux(0.1), evy(top), pal.ink);
+      const wl = -0.5 + 3 * S.sdx, wr = 0.5 - 3 * S.sdx;
+      if (S.height > 0 && S.width > 0 && S.nx > 20) arrow(eux(wl), evy(mid), eux(wr), evy(mid), pal.ray);
+      ctx.restore();
+      ctx.fillStyle = pal.ink; ctx.strokeStyle = pal.bg; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(eux(0), evy(mid), fs * 0.42, 0, 2 * PI); ctx.fill(); ctx.stroke();
+      if (S.height > 0) label(ctx, `vertical opening ${fmt(S.height, 1)} µA`, eux(0.13), evy((top + mid) / 2 + (top - mid) * 0.25), 'left', 'middle', pal.ink, lf, pal);
+      else label(ctx, 'eye closed', eux(0.25), ey0 + fs * 0.6, 'center', 'top', pal.ray, `700 ${fs}px ${getFont()}`, pal);
+      if (S.height > 0 && S.width > 0 && S.nx > 20) label(ctx, `horizontal opening ${fmt(100 * S.width, 0)}% of T`, eux(0), evy(mid) + fs * 0.9, 'center', 'top', pal.ray, lf, pal);
+      label(ctx, 'sample here', eux(0) - fs * 0.6, evy(mid) - fs * 0.5, 'right', 'bottom', pal.ink, lf, pal);
+      if (S.nx > 20 && S.height > 0) label(ctx, 'crossing spread', eux(0.5), ey0 + fs * 0.3, 'right', 'top', pal.ray, `700 ${fs * 0.75}px ${getFont()}`, pal);
+    }
+    // histogram at the centre
+    const s = eye.s, NH = eye.NH; let hm = 0; for (let i = 0; i < NH; i++) hm = Math.max(hm, s.h1[i], s.h0[i]);
+    if (hm > 0) {
+      const dv = (hi - lo) / NH;
+      for (const [arr, col] of [[s.h1, pal.accent], [s.h0, pal.ok]]) { ctx.fillStyle = col; ctx.globalAlpha = 0.55; for (let i = 0; i < NH; i++) if (arr[i] > 0) { const w = (p1 - p0 - fs * 0.4) * arr[i] / hm; ctx.fillRect(p0, evy(lo + (i + 1) * dv), w, evy(lo + i * dv) - evy(lo + (i + 1) * dv) + 0.5); } ctx.globalAlpha = 1; }
+      if (S.ok) {
+        const g = (v, mu, sd, w) => w * dv / (sd * Math.sqrt(2 * PI)) * Math.exp(-0.5 * ((v - mu) / sd) ** 2);
+        for (const [mu, sd, w, col] of [[S.m1, S.sd1, S.n1, pal.accent], [S.m0, S.sd0, S.n0, pal.ok]]) {
+          ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); let first = true;
+          for (let i = 0; i <= 200; i++) { const v = lo + (hi - lo) * i / 200, x = p0 + (p1 - p0 - fs * 0.4) * Math.min(1.05, g(v, mu, sd, w) / hm); first ? ctx.moveTo(x, evy(v)) : ctx.lineTo(x, evy(v)); first = false; }
+          ctx.stroke();
+        }
+        ctx.strokeStyle = pal.ray; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(p0, evy((S.m1 + S.m0) / 2)); ctx.lineTo(p1, evy((S.m1 + S.m0) / 2)); ctx.stroke();
+        label(ctx, `Q = ${fmt(S.Q, 1)}`, p1 - fs * 0.3, evy((S.m1 + S.m0) / 2) - fs * 0.35, 'right', 'bottom', pal.ray, `700 ${fs}px ${monoFont()}`, pal);
+      }
+    }
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('count →', (p0 + p1) / 2, ey1 + fs * 0.3);
+    ctx.restore();
+  }
+
+  // ---------- Q vs attenuation ----------
+  const SLIDE = [13, 16, 19, 22];
+  function drawQA(ctx, X, Y, W, H, m, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const B = { x0: fs * 3.6, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Q vs attenuation', fs * 0.8, fs * 0.6);
+    const lq = q => Math.log10(Math.max(0.3, q));
+    const { sx, sy } = axes(ctx, B, [10, 26], [lq(0.5), lq(40)], pal, fs, 'attenuation (dB)', 'Q', H, { xStep: 2, yStep: 0.30103, yf: v => String(Math.round(10 ** v * 10) / 10) });
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    ctx.strokeStyle = pal.muted; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(B.x0, sy(lq(6))); ctx.lineTo(B.x1, sy(lq(6))); ctx.stroke(); ctx.setLineDash([]);
+    for (const [f3, col, wd] of [[3, pal.muted, 2], [m.f3, pal.accent, 3.5]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.beginPath();
+      for (let i = 0; i <= 200; i++) { const A = 10 + 16 * i / 200, q = Qof(A, f3, m.sig); i ? ctx.lineTo(sx(A), sy(lq(q))) : ctx.moveTo(sx(A), sy(lq(q))); }
+      ctx.stroke();
+    }
+    for (const A of SLIDE) { const q = Qof(A, m.f3, m.sig); ctx.fillStyle = pal.bg; ctx.strokeStyle = pal.accent; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx(A), sy(lq(q)), fs * 0.28, 0, 2 * PI); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+    label(ctx, 'Q = 6 (BER 10⁻⁹)', B.x1 - fs * 0.2, sy(lq(6)) - fs * 0.2, 'right', 'bottom', pal.muted, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    label(ctx, 'no ISI', sx(11), sy(lq(Qof(11, 3, m.sig))) - fs * 0.3, 'left', 'bottom', pal.muted, `${fs * 0.78}px ${getFont()}`, pal);
+    label(ctx, 'each 3 dB halves Q', B.x0 + fs * 0.4, B.y1 - fs * 0.3, 'left', 'bottom', pal.muted, `${fs * 0.8}px ${getFont()}`, pal);
+    const A = Math.max(10, Math.min(26, m.A));
+    ctx.fillStyle = pal.ray; ctx.beginPath(); ctx.arc(sx(A), sy(Math.max(lq(0.5), Math.min(lq(40), lq(m.Q)))), fs * 0.42, 0, 2 * PI); ctx.fill();
+    label(ctx, `Q = ${fmt(m.Q, 1)}`, W - fs * 0.8, fs * 0.6, 'right', 'top', pal.ray, `700 ${fs}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+
+  // ---------- BER vs received power ----------
+  function drawBP(ctx, X, Y, W, H, m, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const B = { x0: fs * 4.2, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('BER vs received power', fs * 0.8, fs * 0.6);
+    const { sx, sy } = axes(ctx, B, [-28, -12], [-15, 0], pal, fs, 'received power (dBm)', 'BER', H, { xStep: 4, yStep: 3, yf: v => v === 0 ? '1' : `10${sup(v)}` });
+    const lb = q => Math.max(-16, Math.log10(Math.max(1e-30, berQ(q))));
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    for (const [f3, col, wd, dash] of [[3, pal.muted, 2, [6, 5]], [m.f3, pal.accent, 3.5, []]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.setLineDash(dash); ctx.beginPath();
+      for (let i = 0; i <= 200; i++) { const P = -28 + 16 * i / 200, q = Qof(PTX - P, f3, m.sig); i ? ctx.lineTo(sx(P), sy(lb(q))) : ctx.moveTo(sx(P), sy(lb(q))); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.restore();
+    label(ctx, 'no ISI', sx(-13.5), sy(lb(Qof(PTX + 13.5, 3, m.sig))) + fs * 0.3, 'right', 'top', pal.muted, `${fs * 0.8}px ${getFont()}`, pal);
+    if (m.P >= -28 && m.P <= -12) { ctx.fillStyle = pal.ray; ctx.beginPath(); ctx.arc(sx(m.P), sy(Math.max(-15, lb(m.Q))), fs * 0.42, 0, 2 * PI); ctx.fill(); }
+    label(ctx, `BER = ${m.ber > 0.01 ? fmt(m.ber, 2) : fmtE(Math.max(1e-300, m.ber))}`, W - fs * 0.8, fs * 0.6, 'right', 'top', pal.ray, `700 ${fs * 0.9}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation mode ----------
+  const DEMO_DURATION = 62;
+  const CAPTIONS = [
+    [0, 9, 'An eye diagram folds the bit stream', 'The red window cuts out one bit slot of the received signal. Each slot is dropped onto the same screen, on top of the ones before it.'],
+    [9, 18, 'Every slot lands in the same place', 'Ones pile up at the top, zeros at the bottom. At each slot edge the trace does one of four things: stays at 1, stays at 0, rises or falls. Rises and falls cross at the edges.'],
+    [18, 27, 'Thousands of slots fill the eye', 'A real scope folds millions of bits. Noise blurs each level into a band, and the open space in the middle is the eye.'],
+    [27, 37, 'Reading the eye', 'Vertical opening: the noise margin, set by Q. Horizontal opening: the timing margin, set by how much the crossings spread. Sample at the centre, where the eye is widest.'],
+    [37, 51, 'The eye closes as received power falls', 'Every extra 3 dB of loss halves the signal current, while the receiver noise stays the same. The traces spread, the opening shrinks, and at 22 dB the eye is nearly closed.'],
+    [51, 62, 'A slow receiver closes the eye too', 'Back at 13 dB, now narrow the receiver bandwidth. Each bit leaks into its neighbours (intersymbol interference): the levels split and the crossings smear, even with plenty of power.'],
+  ];
+  function demoState(t) {
+    const st = { A: 13, f3: 0.75, sig: 2.57, mode: 'slow', rate: 0.55, half: 0.8, ann: false };
+    if (t < 9) return st;
+    if (t < 18) { st.rate = 2.4; return st; }
+    st.mode = 'fast'; st.ann = t >= 28;
+    if (t < 37) return st;
+    if (t < 51) { st.A = t < 41 ? 16 : t < 46 ? 19 : 22; return st; }
+    st.f3 = 0.75 + (0.33 - 0.75) * ease((t - 52) / 7); st.half = 0.25; return st;
+  }
+  let dLast = -1;
+  function demoAdvance(t) {
+    if (t < dLast - 1e-6 || dLast < 0) { resetSim(); dLast = 0; }
+    while (dLast < t - 1e-9) {
+      const dt = Math.min(1 / 30, t - dLast), st = demoState(dLast + dt);
+      if (st.mode === 'slow' && sim.mode !== 'slow') sim.pos = sim.kDone + 1;
+      sim.mode = st.mode; sim.rate = st.rate; sim.stopAt = Infinity;
+      step(model(st), dt, st.half); dLast += dt;
+    }
+  }
+  function drawDemo(ctx, W, H, t) {
+    const pal = LIGHT;
+    demoAdvance(t);
+    const st = demoState(t), m = model(st);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const sw = Math.round(W * 0.64), sh = Math.round(H * 0.60), pad = W * 0.02;
+    drawScene(ctx, 0, 0, sw, sh, m, { fontSize: W / 70, ann: st.ann });
+    const bw = (sw - pad) / 2;
+    drawQA(ctx, 0, sh + pad * 0.3, bw, H - sh - pad * 0.6, m, { fontSize: W / 84 });
+    drawBP(ctx, bw + pad, sh + pad * 0.3, bw, H - sh - pad * 0.6, m, { fontSize: W / 84 });
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, sh); ctx.lineTo(sw, sh); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 1.6, pw = W - px - pad * 1.6, S = eye.stats(), good = S.ok && eye.n > 120;
+    const rows = [['Attenuation', `${fmt(m.A, 0)} dB`], ['Received power', `${fmt(m.P, 1)} dBm`], ['Receiver bandwidth', `${fmt(m.f3, 2)} × B`], ['Q on the eye', good ? fmt(S.Q, 1) : '—'], ['Vertical opening', good ? (S.height > 0 ? `${fmt(S.height, 1)} µA` : 'closed') : '—'], ['Horizontal opening', good && S.nx > 20 ? `${fmt(100 * Math.max(0, S.width), 0)}% of T` : '—']];
+    const cap = CAPTIONS.find(cc => t >= cc[0] && t < cc[1]) || CAPTIONS[CAPTIONS.length - 1];
+    demoPanel(ctx, W, H, px, pw, 'Eye diagram', ['Q = (μ₁ − μ₀)/(σ₁ + σ₀)', 'I₁ = 2RP: −3 dB halves it'], rows, null, cap, '10 Gb/s NRZ, −2 dBm transmitter, thermal-noise-limited PIN (σ_T = 2.57 µA). One-bit eye window.', pal);
+  }
+
+  // ---------- app wiring ----------
+  const sc = $('sc'), qa = $('qa'), bp = $('bp');
+  const state = { A: 13, f3: 0.75, sig: 2.57, ann: true };
+  let cur = model(state), last = performance.now();
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function burst() { if (sim.mode !== 'fast') { setScope(cur); for (let i = 0; i < 1500; i++) { const b = trace(cur, ++sim.kF, buf); eye.add(buf, b, false); } } }
+  function setMode(md) {
+    if (md === 'slow' && sim.mode !== 'slow') { sim.pos = sim.kDone + 1; }
+    sim.mode = md; sim.stopAt = Infinity;
+    $('bPlay').setAttribute('aria-pressed', String(md === 'slow')); $('bFast').setAttribute('aria-pressed', String(md === 'fast'));
+  }
+  function syncUI() {
+    const m = cur = model(state);
+    $('att').value = state.A; $('bw').value = state.f3; $('sig').value = state.sig;
+    $('attOut').textContent = `${fmt(state.A, 1)} dB`; $('attHint').textContent = `received power P = ${fmt(m.P, 1)} dBm (${m.Puw >= 10 ? fmt(m.Puw, 1) : fmt(m.Puw, 2)} µW)`;
+    $('bwOut').textContent = `${fmt(state.f3, 2)} × B = ${fmt(10 * state.f3, 1)} GHz`; $('sigOut').textContent = `${fmt(state.sig, 2)} µA`;
+    $('rI1').textContent = `${fmt(m.I1, 1)} µA`; $('rQa').textContent = fmt(m.Q, 2); $('rBer').textContent = m.ber > 0.01 ? fmt(m.ber, 3) : fmtE(Math.max(1e-300, m.ber));
+    syncStats();
+  }
+  function syncStats() {
+    const m = cur, S = eye.stats(), good = S.ok && eye.n > 120;
+    $('rQm').textContent = good ? fmt(S.Q, 2) : '—';
+    $('rH').textContent = good ? (S.height > 0 ? `${fmt(S.height, 1)} µA (${fmt(100 * S.height / m.I1, 0)}% of I₁)` : 'closed') : '—';
+    $('rW').textContent = good && S.nx > 20 ? `${fmt(100 * Math.max(0, S.width), 0)}% of T` : '—';
+    $('rX').textContent = good && S.nx > 20 ? `${fmt(100 * S.sdx, 1)}% of T` : '—';
+    $('nHint').textContent = sim.mode === 'fast' ? 'Fast: 2,500 slots per second, older slots fade like a scope screen.' : `${Math.round(eye.n).toLocaleString('en-US')} slot${Math.round(eye.n) === 1 ? '' : 's'} on the screen.`;
+    setTiles([['Received power', `${fmt(m.P, 1)} dBm`], ['Eye height', good ? (S.height > 0 ? `${fmt(S.height, 1)} µA` : 'closed') : '—'], ['Eye width', good && S.nx > 20 && S.height > 0 ? `${fmt(100 * Math.max(0, S.width), 0)} % T` : '—', 'ray'], ['Q on the eye', good ? fmt(S.Q, 1) : '—', 'ok']]);
+  }
+  function draw() {
+    let { w, h, dpr } = sizeCanvas(sc), ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawScene(ctx, 0, 0, w, h, cur);
+    ({ w, h, dpr } = sizeCanvas(qa)); ctx = qa.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawQA(ctx, 0, 0, w, h, cur);
+    ({ w, h, dpr } = sizeCanvas(bp)); ctx = bp.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawBP(ctx, 0, 0, w, h, cur);
+  }
+  let tick = 0;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (DEMO) { const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); simDemoT = (simDemoT + dt) % DEMO_DURATION; drawDemo(ctx, w, h, simDemoT); }
+    else {
+      if (!reduced || sim.mode === 'fast') step(cur, dt);
+      if (sim.mode === 'slow' && sim.pos >= sim.stopAt - 1e-9) setMode('pause');
+      if (++tick % 6 === 0) syncStats();
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+  let simDemoT = 0;
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; const oldF = cur.f3; cur = model(state); eye.clear(); burst(); syncUI(); draw(); }); } };
+  for (const [id, k] of [['att', 'A'], ['bw', 'f3'], ['sig', 'sig']]) $(id).addEventListener('input', e => { state[k] = +e.target.value; later(); });
+  $('ann').addEventListener('change', e => { state.ann = e.target.checked; draw(); });
+  $('bPlay').addEventListener('click', () => { sim.rate = 0.7; setMode(sim.mode === 'slow' ? 'pause' : 'slow'); });
+  $('bFast').addEventListener('click', () => setMode(sim.mode === 'fast' ? 'pause' : 'fast'));
+  $('bStep').addEventListener('click', () => {
+    if (sim.mode !== 'slow') { sim.pos = sim.kDone + 1; }
+    const target = sim.kDone + 1 + 0.95; sim.rate = 1.1; sim.mode = 'slow'; sim.stopAt = target;
+    $('bPlay').setAttribute('aria-pressed', 'false'); $('bFast').setAttribute('aria-pressed', 'false');
+  });
+  $('bClear').addEventListener('click', () => { const md = sim.mode; resetSim(); sim.mode = md; syncStats(); draw(); });
+
+  window.eyeDemo = { duration: DEMO_DURATION, draw(t) { const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, t); }, model, demoState, state, eye, sim };
+
+  setScope(cur); syncUI();
+  if (!window.__noLoop) requestAnimationFrame(frame);
+  else if (!DEMO) draw();
+})();
+</script>
+
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

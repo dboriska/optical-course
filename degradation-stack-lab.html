@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degradation Stack</title>
+<meta name="claude:search" content="An interactive lab that stacks optical link impairments (extinction ratio, laser RIN, timing jitter, reflections, intersymbol interference). Each switch changes the eye and the signal levels, then adds a bar to a power penalty waterfall and shifts the BER curve.">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: the eye and a staircase of signal levels (stage 1: the signal), then the penalty waterfall and BER vs power (stage 2: the performance); impairment switches on the right */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.btnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btnrow button { font-size: 1.02rem; padding: 10px 10px; }
+.imp { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.imp .chk { display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: 1.08rem; cursor: pointer; }
+.imp .chk input { width: 20px; height: 20px; accent-color: var(--accent); }
+.imp .chk i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }
+.imp .chk .ord { margin-left: auto; font-family: var(--font-mono); font-size: 0.9rem; color: var(--muted); }
+.imp .ctl { margin-top: 4px; }
+.imp.off .ctl, .imp.off .hint { opacity: 0.45; }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Degradation Stack</h1>
+    <p>Switch on one impairment or several, in any order. Each one acts in two stages. First it changes <b>the signal</b>: it moves the "1" and "0" levels or widens their noise, and the eye closes. Then that shows up as <b>performance</b>: Q falls, the BER curve moves to the right, and you need more received power, which is the power penalty. The waterfall stacks the penalties in the order you switched them on.</p>
+  </header>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene">
+        <canvas id="sc" class="big" aria-label="Eye diagram with the active impairments, and a staircase that shows how each impairment moves the signal levels and widens their noise"></canvas>
+        <div class="scene-bar">
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card scene"><canvas id="wf" class="small" aria-label="Waterfall of power penalties in decibels, one bar per impairment in the order switched on, and the total"></canvas></div>
+        <div class="card scene"><canvas id="bp" class="small" aria-label="Bit error ratio against received power, ideal and with the impairments"></canvas></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Impairments</p>
+        <div class="btnrow">
+          <button id="bNext">Add next</button>
+          <button id="bNone">Remove all</button>
+        </div>
+        <div id="imps"></div>
+      </div>
+      <div class="card">
+        <p class="section-title">Receiver</p>
+        <div class="ctl">
+          <label for="pr">Received power <output id="prOut"></output></label>
+          <input id="pr" type="range" min="-24" max="-6" step="0.1" value="-15">
+          <span class="hint">PIN, R = 1 A/W, σ_T = 2.57 µA, 10 Gb/s. Target Q = 6 (BER 10⁻⁹).</span>
+        </div>
+        <div class="status" id="status" style="margin:12px 0 0"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Levels: I₁ = 2RP̄/(1 + r_ex), I₀ = r_ex·I₁ (slides 52–53). Noise on each level: σ² = σ_T² + 2qIΔf + (r_tot·I)² + σ_j² + σ_ISI², with r_tot² = r_I² + 2|r_eff|² because a reflection acts as intensity noise with r_I = √2|r_eff| (slides 54–55, 60–61). Jitter lowers the "1" by (b/2) of the swing and adds σ_j = b·swing/√2 with b = (π²/2)(Bτ_j)² (slides 57–59). A receiver with Gaussian response and bandwidth f₃dB < B leaks each bit into its neighbours: the swing at the centre shrinks and the pattern adds a spread σ_ISI, counted as Gaussian. Q = (μ₁ − μ₀)/(σ₁ + σ₀). Penalty = extra received power for Q = 6 compared with the receiver alone (thermal + shot noise). Each bar in the waterfall is the extra penalty when that impairment joins the ones before it; the diamond shows what it would cost alone. Reach: 0.2 dB/km.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+
+  // ---------- shared eye-diagram engine (Lecture 10, Part 8 labs) ----------
+  // Bit k is centred at t = k. The eye window is one bit slot, u in [-0.5, 0.5], plus a thin margin EM on each side.
+  const SQ2 = Math.SQRT2;
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const Phi = x => 0.5 * erfc(-x / SQ2);
+  const berQ = q => 0.5 * erfc(q / SQ2);
+  function hashU(n, seed) { let x = Math.imul((n | 0) ^ seed, 374761393) ^ 0x5bd1e995; x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16; x = Math.imul(x ^ (x >>> 15), 2246822519); x ^= x >>> 13; return (x >>> 0) / 4294967296; }
+  const gaussH = (n, seed) => Math.sqrt(-2 * Math.log(hashU(2 * n + 1, seed) + 1e-12)) * Math.cos(2 * Math.PI * hashU(2 * n + 2, seed));
+  const bitH = (k, seed) => hashU(k * 7 + 900001, seed) < 0.5 ? 1 : 0;
+  // smooth noise, unit variance, knots every `sp` bit periods (cosine interpolation)
+  function smoothNoise(t, sp, seed) {
+    const g = t / sp, j = Math.floor(g), f = g - j, w = (1 - Math.cos(Math.PI * f)) / 2;
+    const a = gaussH(j, seed), b = gaussH(j + 1, seed);
+    return (a * (1 - w) + b * w) / Math.sqrt((1 - w) ** 2 + w * w);
+  }
+  // Catmull-Rom weights, normalised so the interpolated noise keeps unit variance (no flat spots at the knots)
+  function crW(t) { const t2 = t * t, t3 = t2 * t, w = [(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2], n = Math.hypot(...w); return w.map(x => x / n); }
+  // NRZ bit through a Gaussian receiver filter with 3-dB bandwidth f3 (in units of the bit rate B)
+  const sigF = f3 => Math.sqrt(Math.log(2)) / (2 * Math.PI * f3);
+  const nrzP = (t, sf) => Phi((t + 0.5) / sf) - Phi((t - 0.5) / sf);
+  function isiSums(f3) { // p0 (centre value of an isolated 1), S1 = Σ p_j, S2 = Σ p_j² over neighbours j ≠ 0
+    const sf = sigF(f3); let S1 = 0, S2 = 0;
+    for (let j = 1; j <= 6; j++) { const p = nrzP(j, sf); S1 += 2 * p; S2 += 2 * p * p; }
+    return { p0: nrzP(0, sf), S1, S2, sf };
+  }
+
+  const EM = 0.12, UW = 1 + 2 * EM;
+  const uOf = (i, NX) => -0.5 - EM + UW * i / (NX - 1);
+  function Eye(NX = 300, NY = 190) {
+    const E = { NX, NY, d: new Float32Array(NX * NY), n: 0, lo: -0.45, hi: 1.45, recent: [], NH: 110, thr: 0.5 };
+    E.clear = () => {
+      E.d.fill(0); E.n = 0; E.recent = [];
+      E.s = { w1: 0, s1: 0, q1: 0, w0: 0, s0: 0, q0: 0, h1: new Float32Array(E.NH), h0: new Float32Array(E.NH), wx: 0, sx: 0, qx: 0, hx: new Float32Array(80), mn1: Infinity, mx0: -Infinity };
+    };
+    E.setRange = (lo, hi) => { if (lo !== E.lo || hi !== E.hi) { E.lo = lo; E.hi = hi; E.clear(); } };
+    E.decay = f => { if (f >= 1) return; const d = E.d; for (let i = 0; i < d.length; i++) d[i] *= f; const s = E.s; for (const k of ['w1', 's1', 'q1', 'w0', 's0', 'q0', 'wx', 'sx', 'qx']) s[k] *= f; for (const a of [s.h1, s.h0, s.hx]) for (let i = 0; i < a.length; i++) a[i] *= f; E.n *= f; };
+    // vals: NX samples across the window; bit: value of this slot; keep: store as a crisp recent trace
+    E.add = (vals, bit, keep, meta) => {
+      const { NX, NY, d, lo, hi } = E, ky = (NY - 1) / (hi - lo);
+      let yp = (vals[0] - lo) * ky;
+      for (let i = 1; i < NX; i++) {
+        const y = (vals[i] - lo) * ky, a = Math.min(yp, y), b = Math.max(yp, y);
+        const ja = Math.max(0, Math.floor(a)), jb = Math.min(NY - 1, Math.floor(b)), wgt = 1 / (jb - ja + 1);
+        if (b >= 0 && a <= NY - 1) for (let j = ja; j <= jb; j++) d[j * NX + i] += wgt;
+        yp = y;
+      }
+      E.n++;
+      const s = E.s, ic = (NX - 1) / 2, vc = (vals[Math.floor(ic)] + vals[Math.ceil(ic)]) / 2;
+      const hb = Math.floor((vc - lo) / (hi - lo) * E.NH);
+      if (bit) { s.w1++; s.s1 += vc; s.q1 += vc * vc; if (hb >= 0 && hb < E.NH) s.h1[hb]++; s.mn1 = Math.min(s.mn1, vc); }
+      else { s.w0++; s.s0 += vc; s.q0 += vc * vc; if (hb >= 0 && hb < E.NH) s.h0[hb]++; s.mx0 = Math.max(s.mx0, vc); }
+      for (let i = 1; i < NX; i++) { // crossings of the threshold near the slot edges
+        const a = vals[i - 1] - E.thr, b = vals[i] - E.thr; if (a * b > 0 || a === b) continue;
+        const u = uOf(i - 1, NX) + (uOf(i, NX) - uOf(i - 1, NX)) * a / (a - b);
+        const dx = u < 0 ? u + 0.5 : u - 0.5; if (Math.abs(dx) > 0.4) continue;
+        s.wx++; s.sx += dx; s.qx += dx * dx; const xb = Math.floor((dx + 0.4) / 0.8 * 80); if (xb >= 0 && xb < 80) s.hx[xb]++;
+      }
+      if (keep) { E.recent.push({ v: Float32Array.from(vals), bit, meta }); if (E.recent.length > 40) E.recent.shift(); }
+    };
+    E.stats = () => {
+      const s = E.s, m1 = s.s1 / s.w1, m0 = s.s0 / s.w0;
+      const sd1 = Math.sqrt(Math.max(0, s.q1 / s.w1 - m1 * m1)), sd0 = Math.sqrt(Math.max(0, s.q0 / s.w0 - m0 * m0));
+      const mx = s.sx / s.wx, sdx = Math.sqrt(Math.max(0, s.qx / s.wx - mx * mx));
+      return { m1, m0, sd1, sd0, Q: (m1 - m0) / (sd1 + sd0), height: (m1 - 3 * sd1) - (m0 + 3 * sd0), sdx, width: 1 - 6 * sdx, n1: s.w1, n0: s.w0, nx: s.wx, ok: s.w1 > 20 && s.w0 > 20 };
+    };
+    let off = null, lut = null, lutKey = '';
+    E.draw = (ctx, x, y, w, h, pal, gain = 1) => {
+      const { NX, NY, d } = E;
+      if (!off) { off = document.createElement('canvas'); off.width = NX; off.height = NY; }
+      const key = pal.bg + pal.accent + pal.ink;
+      if (key !== lutKey) {
+        lutKey = key; lut = new Uint8ClampedArray(256 * 4);
+        const hex = c => { const m = c.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? [1, 2, 3].map(i => parseInt(m[i], 16)) : [128, 128, 128]; };
+        const A = hex(pal.bg), B = hex(pal.accent), C = hex('#0a2a55'), D = hex('#000814');
+        for (let i = 0; i < 256; i++) {
+          const u = i / 255; let c;
+          if (u < 0.55) { const f = u / 0.55; c = A.map((a, j) => a + (B[j] - a) * f); }
+          else if (u < 0.85) { const f = (u - 0.55) / 0.3; c = B.map((b, j) => b + (C[j] - b) * f); }
+          else { const f = (u - 0.85) / 0.15; c = C.map((cc, j) => cc + (D[j] - cc) * f); }
+          lut.set([c[0], c[1], c[2], i === 0 ? 0 : 255], i * 4);
+        }
+      }
+      let mx = 0; for (let i = 0; i < d.length; i++) if (d[i] > mx) mx = d[i];
+      const img = off.getContext('2d').createImageData(NX, NY), px = img.data;
+      if (mx > 0) {
+        const top = Math.max(1, mx) / gain;
+        for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+          const v = d[j * NX + i]; if (v <= 0) continue;
+          const k = Math.min(255, Math.max(1, Math.round(255 * Math.pow(Math.min(1, v / top), 0.42)))), o = ((NY - 1 - j) * NX + i) * 4;
+          px[o] = lut[k * 4]; px[o + 1] = lut[k * 4 + 1]; px[o + 2] = lut[k * 4 + 2]; px[o + 3] = 255;
+        }
+      }
+      off.getContext('2d').putImageData(img, 0, 0);
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, x, y, w, h); ctx.restore();
+    };
+    E.clear();
+    return E;
+  }
+
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+
+  // ---------- impairments ----------
+  const IMPS = [
+    { k: 'er', name: 'Extinction ratio', short: '+ r_ex', col: '#c27a00', sym: 'r_ex', min: 0, max: 0.5, step: 0.005, def: 0.1, f: v => fmt(v, 3), hint: 'The "0" is not dark: the 0 level rises and the swing shrinks.' },
+    { k: 'rin', name: 'Laser intensity noise', short: '+ RIN', col: '#7b4fc9', sym: 'r_I', min: 0, max: 0.2, step: 0.002, def: 0.05, f: v => fmt(v, 3), hint: 'Noise that grows with the signal, mostly on the "1".' },
+    { k: 'jit', name: 'Timing jitter', short: '+ jitter', col: '#d8402a', sym: 'Bτ_j', min: 0, max: 0.2, step: 0.002, def: 0.1, f: v => fmt(v, 3), hint: 'The "1" drops and gets extra noise from the wandering clock.' },
+    { k: 'ref', name: 'Reflections', short: '+ reflection', col: '#0f8f86', sym: '|r_eff|²', min: -40, max: -14, step: 0.5, def: -25, f: v => `${fmt(v, 1)} dB`, hint: 'An echo from a connector beats with the signal: more intensity noise.' },
+    { k: 'isi', name: 'Slow receiver (ISI)', short: '+ ISI', col: '#b8417f', sym: 'f₃dB', min: 0.3, max: 1.0, step: 0.01, def: 0.5, f: v => `${fmt(v, 2)} × B`, hint: 'Each bit leaks into its neighbours: the swing shrinks and the levels split.' },
+  ];
+  const BY = Object.fromEntries(IMPS.map(d => [d.k, d]));
+  const SIGT = 2.57, SHOT = 3.204e-3, NX = 300, SEEDB = 41, SEEDN = 67, SEEDJ = 523, QT = 6;
+
+  // levels and noise for a received power P (dBm) and a list of active impairments [{k, v}]
+  function levels(P, act) {
+    const a = {}; for (const x of act) a[x.k] = x.v;
+    const Puw = 1000 * 10 ** (P / 10), r = a.er ?? 0;
+    const I1n = 2 * Puw / (1 + r), I0n = r * I1n, sw0 = I1n - I0n;
+    const isi = a.isi !== undefined ? isiSums(a.isi) : { p0: 1, S1: 0, S2: 0 };
+    let m1 = I0n + sw0 * (isi.p0 + isi.S1 / 2), m0 = I0n + sw0 * isi.S1 / 2;
+    const b = a.jit !== undefined ? (PI * PI / 2) * a.jit ** 2 : 0;
+    m1 -= (b / 2) * sw0;
+    const sj = b * sw0 / Math.SQRT2, sIsi = sw0 * Math.sqrt(isi.S2) / 2;
+    const rI = a.rin ?? 0, re = a.ref !== undefined ? 10 ** (a.ref / 20) : 0, rt2 = rI * rI + 2 * re * re;
+    const s1 = Math.sqrt(SIGT ** 2 + SHOT * Math.max(0, m1) + rt2 * m1 * m1 + sj * sj + sIsi * sIsi);
+    const s0 = Math.sqrt(SIGT ** 2 + SHOT * Math.max(0, m0) + rt2 * m0 * m0 + sIsi * sIsi);
+    return { P, Puw, I1n, I0n, m1, m0, s1, s0, Q: (m1 - m0) / (s1 + s0), rt2, b, sj, sIsi, f3: a.isi, jit: a.jit ?? 0 };
+  }
+  function sens(act) {          // received power (dBm) for Q = 6, or Infinity
+    if (levels(20, act).Q < QT) return Infinity;
+    let lo = -50, hi = 20;
+    for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (levels(mid, act).Q < QT) lo = mid; else hi = mid; }
+    return hi;
+  }
+  const S0 = sens([]);
+  function model(st) {
+    const act = st.order.map(k => ({ k, v: st.v[k] }));
+    const L = levels(st.P, act), steps = [];
+    let prev = 0;
+    for (let i = 0; i < act.length; i++) {
+      const s = sens(act.slice(0, i + 1)), cum = s - S0, alone = sens([act[i]]) - S0;
+      steps.push({ k: act[i].k, cum, inc: cum - prev, alone, lv: levels(st.P, act.slice(0, i + 1)) });
+      prev = cum;
+    }
+    const total = act.length ? steps[steps.length - 1].cum : 0;
+    return { ...st, act, L, L0: levels(st.P, []), steps, total, floor: !isFinite(total), ber: berQ(L.Q) };
+  }
+
+  // ---------- eye with all the active impairments ----------
+  const eye = Eye(NX, 170), buf = new Float32Array(NX), knot = new Float32Array(64);
+  const NK = 6, crT = (() => { const J = new Int16Array(NX), W = new Float32Array(NX * 4); for (let i = 0; i < NX; i++) { const g = (uOf(i, NX) + 1) * NK + 0.5, j = Math.floor(g); J[i] = j; W.set(crW(g - j), 4 * i); } return { J, W }; })();
+  let stepTab = null;
+  function stepTable(f3) { const sf = sigF(f3), key = sf.toFixed(5); if (stepTab && stepTab.key === key) return stepTab; const N = 2400, a = new Float32Array(N + 1); for (let i = 0; i <= N; i++) a[i] = Phi((-4 + 8 * i / N) / sf); return (stepTab = { key, a, N }); }
+  const stepAt = (T, x) => { const g = (x + 4) / 8 * T.N; if (g <= 0) return 0; if (g >= T.N) return 1; const i = Math.floor(g), f = g - i; return T.a[i] * (1 - f) + T.a[i + 1] * f; };
+  function trace(L, k, out) {
+    const T = stepTable(L.f3 !== undefined ? L.f3 : 1.0), e = L.jit * gaussH(k, SEEDJ), bits = [];
+    for (let o = -3; o <= 3; o++) bits.push(bitH(k + o, SEEDB));
+    const base = (k - 1) * NK - 1; for (let j = 0; j < crT.J[NX - 1] + 4; j++) knot[j] = gaussH(base + j, SEEDN);
+    const sw = L.I1n - L.I0n;
+    for (let i = 0; i < NX; i++) {
+      const u = uOf(i, NX) - e; let v = 0;
+      for (let o = 0; o < 7; o++) if (bits[o]) { const t = u - (o - 3); v += stepAt(T, t + 0.5) - stepAt(T, t - 0.5); }
+      const s = L.I0n + sw * v, sd = Math.sqrt(SIGT ** 2 + SHOT * Math.max(0, s) + L.rt2 * s * s);
+      const j = crT.J[i], w = crT.W;
+      out[i] = s + sd * (knot[j] * w[4 * i] + knot[j + 1] * w[4 * i + 1] + knot[j + 2] * w[4 * i + 2] + knot[j + 3] * w[4 * i + 3]);
+    }
+    return bits[3];
+  }
+  const sim = { acc: 0, k: 0 };
+  function setScope(m) { const I = 2 * m.L.Puw; eye.setRange(-0.3 * I, 1.3 * I); eye.thr = (m.L.m1 + m.L.m0) / 2; }
+  function step(m, dt, half) {
+    setScope(m); eye.decay(0.5 ** (dt / (half || 0.5)));
+    sim.acc += dt * 1800; const n = Math.floor(sim.acc); sim.acc -= n;
+    for (let i = 0; i < n; i++) { const b = trace(m.L, ++sim.k, buf); eye.add(buf, b, false); }
+  }
+
+  // ---------- main scene: eye + staircase of levels ----------
+  function drawScene(ctx, X, Y, W, H, m, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(15, Math.min(22, W / 44));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const lo = eye.lo, hi = eye.hi, y0 = fs * 2.6, y1 = H - fs * 2.6;
+    const vy = v => y1 - (y1 - y0) * (v - lo) / (hi - lo);
+    const ex0 = fs * 3.6, ex1 = W * 0.44, eux = u => ex0 + (ex1 - ex0) * (u + 0.5 + EM) / UW;
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('1 · The signal: eye', ex0, fs * 0.5);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.strokeRect(ex0, y0, ex1 - ex0, y1 - y0);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.78}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const ys = niceStep(hi - lo, 4);
+    for (let v = Math.ceil(lo / ys) * ys; v <= hi; v += ys) { ctx.strokeStyle = pal.line; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(ex0, vy(v)); ctx.lineTo(W - fs * 0.8, vy(v)); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillText(String(+v.toFixed(1)), ex0 - fs * 0.25, vy(v)); }
+    ctx.save(); ctx.translate(fs * 0.7, (y0 + y1) / 2); ctx.rotate(-PI / 2); ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.85}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('current (µA)', 0, 0); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(ex0, y0, ex1 - ex0, y1 - y0); ctx.clip();
+    eye.draw(ctx, ex0, y0, ex1 - ex0, y1 - y0, pal);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.08; ctx.fillRect(ex0, y0, eux(-0.5) - ex0, y1 - y0); ctx.fillRect(eux(0.5), y0, ex1 - eux(0.5), y1 - y0); ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.ink; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(eux(0), y0); ctx.lineTo(eux(0), y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('−T/2', eux(-0.5), y1 + fs * 0.3); ctx.fillText('sample', eux(0), y1 + fs * 0.3); ctx.fillText('+T/2', eux(0.5), y1 + fs * 0.3);
+    // staircase
+    const sx0 = W * 0.50, sx1 = W - fs * 0.8, NC = 6, cw = (sx1 - sx0) / NC;
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Levels and noise at the sampling instant', sx0, fs * 0.5);
+    const cols = [{ k: null, lv: m.L0, name: 'receiver', col: pal.muted }].concat(m.steps.map(s => ({ k: s.k, lv: s.lv, name: BY[s.k].short, col: BY[s.k].col })));
+    cols.forEach((c, i) => {
+      const xc = sx0 + cw * (i + 0.5), bw = cw * 0.5, L = c.lv, P = i ? cols[i - 1].lv : null;
+      // bands ±σ
+      for (const [mu, sd, colr] of [[L.m1, 3 * L.s1, pal.accent], [L.m0, 3 * L.s0, pal.ok]]) {
+        ctx.fillStyle = colr; ctx.globalAlpha = 0.22; ctx.fillRect(xc - bw / 2, vy(mu + sd), bw, vy(mu - sd) - vy(mu + sd)); ctx.globalAlpha = 1;
+        ctx.strokeStyle = colr; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xc - bw / 2, vy(mu)); ctx.lineTo(xc + bw / 2, vy(mu)); ctx.stroke();
+      }
+      if (P) {
+        // previous column, dashed, to show what changed
+        for (const [mu, sd] of [[P.m1, 3 * P.s1], [P.m0, 3 * P.s0]]) { ctx.strokeStyle = c.col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.strokeRect(xc - bw / 2, vy(mu + sd), bw, vy(mu - sd) - vy(mu + sd)); ctx.setLineDash([]); }
+        // step lines between columns
+        ctx.strokeStyle = pal.muted; ctx.lineWidth = 1; ctx.globalAlpha = 0.6;
+        for (const [a, b] of [[P.m1, L.m1], [P.m0, L.m0]]) { ctx.beginPath(); ctx.moveTo(xc - cw + bw / 2, vy(a)); ctx.lineTo(xc - bw / 2, vy(b)); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      }
+      // the gap between the bands = the eye opening at the centre
+      const top = L.m1 - 3 * L.s1, bot = L.m0 + 3 * L.s0;
+      if (top > bot) { ctx.strokeStyle = pal.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xc, vy(top)); ctx.lineTo(xc, vy(bot)); ctx.stroke(); }
+      label(ctx, `Q ${L.Q >= 10 ? fmt(L.Q, 0) : fmt(L.Q, 1)}`, xc, y0 + fs * 0.2, 'center', 'top', L.Q < QT ? pal.ray : pal.ink, `700 ${fs * 0.85}px ${monoFont()}`, pal);
+      ctx.fillStyle = c.col; ctx.font = `700 ${fs * 0.78}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.font = `700 ${fs * 0.72}px ${getFont()}`; ctx.fillText(c.name.replace('+ ', ''), xc, y1 + fs * 0.3);
+    });
+    if (cols.length === 1) { ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.85}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; wrapText(ctx, 'Switch on an impairment: a new column shows how it moves the levels (lines) and widens the noise (bands, ±3σ).', sx0 + cw * 1.15, (y0 + y1) / 2 - fs, sx1 - sx0 - cw * 1.3, fs * 1.25); }
+    ctx.restore();
+  }
+
+  // ---------- waterfall of penalties ----------
+  function drawWF(ctx, X, Y, W, H, m, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const B = { x0: fs * 3.2, x1: W - fs * 1.0, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('2 · Power penalty', fs * 0.8, fs * 0.6);
+    const fin = m.steps.filter(s => isFinite(s.cum)).map(s => Math.max(s.cum, isFinite(s.alone) ? s.alone : 0));
+    const ymax = Math.min(10, Math.max(3, Math.ceil(Math.max(0, ...fin) + 0.8))), top = ymax;
+    const yS = ymax <= 5 ? 1 : 2;
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const sy = v => B.y1 - (B.y1 - B.y0) * Math.min(v, top) / top;
+    for (let v = 0; v <= ymax + 1e-9; v += yS) { ctx.beginPath(); ctx.moveTo(B.x0, sy(v)); ctx.lineTo(B.x1, sy(v)); ctx.stroke(); ctx.fillText(String(v), B.x0 - fs * 0.3, sy(v)); }
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('dB', 0, 0); ctx.restore();
+    const NC = 6, cw = (B.x1 - B.x0) / NC;
+    let prev = 0;
+    m.steps.forEach((s, i) => {
+      const xc = B.x0 + cw * (i + 0.5), bw = cw * 0.62, d = BY[s.k];
+      const a = prev, b = isFinite(s.cum) ? s.cum : top;
+      if (isFinite(prev)) {
+        ctx.fillStyle = d.col; ctx.fillRect(xc - bw / 2, sy(Math.max(a, b)), bw, Math.max(2, Math.abs(sy(a) - sy(b))));
+        if (i < m.steps.length - 1 || true) { ctx.strokeStyle = pal.muted; ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xc + bw / 2, sy(b)); ctx.lineTo(xc + cw - bw / 2, sy(b)); ctx.stroke(); ctx.setLineDash([]); }
+        const txt = isFinite(s.cum) ? `+${fmt(s.inc, s.inc < 10 ? 2 : 1)}` : '∞', inside = sy(b) < B.y0 + fs * 1.4;
+        label(ctx, txt, xc, inside ? sy(b) + fs * 0.3 : sy(b) - fs * 0.25, 'center', inside ? 'top' : 'bottom', isFinite(s.cum) ? pal.ink : pal.ray, `700 ${fs * 0.8}px ${monoFont()}`, pal);
+      }
+      // alone
+      const al = isFinite(s.alone) ? Math.min(s.alone, top) : top;
+      ctx.fillStyle = pal.ink; ctx.beginPath(); const yA = sy(al), r = fs * 0.32; ctx.moveTo(xc + bw / 2 + r * 0.2, yA); ctx.lineTo(xc + bw / 2 + r * 1.2, yA - r); ctx.lineTo(xc + bw / 2 + r * 2.2, yA); ctx.lineTo(xc + bw / 2 + r * 1.2, yA + r); ctx.fill();
+      ctx.fillStyle = d.col; ctx.font = `700 ${fs * 0.72}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(d.short.replace('+ ', ''), xc, B.y1 + fs * 0.3);
+      prev = s.cum;
+    });
+    // total
+    const xt = B.x0 + cw * (m.steps.length + 0.5), bwt = cw * 0.62;
+    if (m.steps.length) {
+      const tv = m.floor ? top : m.total;
+      ctx.fillStyle = pal.ink; ctx.fillRect(xt - bwt / 2, sy(tv), bwt, sy(0) - sy(tv));
+      const ins = sy(tv) < B.y0 + fs * 1.4;
+      label(ctx, m.floor ? 'floor' : `${fmt(m.total, 2)} dB`, xt, ins ? sy(tv) + fs * 0.3 : sy(tv) - fs * 0.25, 'center', ins ? 'top' : 'bottom', m.floor ? pal.ray : pal.ink, `700 ${fs * 0.85}px ${monoFont()}`, pal);
+      ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.75}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('total', xt, B.y1 + fs * 0.3);
+      ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.75}px ${getFont()}`; ctx.fillText('◆ = that impairment alone', (B.x0 + B.x1) / 2, B.y1 + fs * 1.5);
+    } else { ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.85}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('no impairments: 0 dB', (B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2); }
+    label(ctx, m.floor ? 'error floor' : `${fmt(m.total, 2)} dB = ${fmt(m.total / 0.2, 0)} km`, W - fs * 0.8, fs * 0.6, 'right', 'top', pal.ray, `700 ${fs * 0.9}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+
+  // ---------- BER vs received power ----------
+  function drawBP(ctx, X, Y, W, H, m, opts = {}) {
+    const pal = palette(), fs = opts.fontSize || Math.max(14, Math.min(20, W / 27));
+    const B = { x0: fs * 4.2, x1: W - fs * 1.2, y0: fs * 2.4, y1: H - fs * 3.0 };
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('BER vs received power', fs * 0.8, fs * 0.6);
+    const xr = [-24, -4], { sx, sy } = axes(ctx, B, xr, [-15, 0], pal, fs, 'received power (dBm)', 'BER', H, { xStep: 4, yStep: 3, yf: v => v === 0 ? '1' : `10${sup(v)}` });
+    const lb = q => Math.max(-16, Math.log10(Math.max(1e-30, berQ(q))));
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    ctx.strokeStyle = pal.muted; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(B.x0, sy(-9)); ctx.lineTo(B.x1, sy(-9)); ctx.stroke(); ctx.setLineDash([]);
+    for (const [act, col, wd, dash] of [[[], pal.muted, 2, [6, 5]], [m.act, pal.accent, 3.5, []]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.setLineDash(dash); ctx.beginPath();
+      for (let i = 0; i <= 200; i++) { const P = xr[0] + (xr[1] - xr[0]) * i / 200, q = levels(P, act).Q; i ? ctx.lineTo(sx(P), sy(lb(q))) : ctx.moveTo(sx(P), sy(lb(q))); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.restore();
+    if (m.act.length && !m.floor && m.total > 0.15) {
+      const xa = sx(S0), xb = sx(Math.min(xr[1], S0 + m.total)), ya = sy(-9) + fs * 0.6;
+      ctx.strokeStyle = pal.ray; ctx.fillStyle = pal.ray; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, ya); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xb, ya); ctx.lineTo(xb - fs * 0.5, ya - fs * 0.3); ctx.lineTo(xb - fs * 0.5, ya + fs * 0.3); ctx.fill();
+      label(ctx, `${fmt(m.total, 1)} dB`, (xa + xb) / 2, ya + fs * 0.3, 'center', 'top', pal.ray, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    }
+    label(ctx, 'BER 10⁻⁹', B.x1 - fs * 0.2, sy(-9) + fs * 0.25, 'right', 'top', pal.muted, `${fs * 0.75}px ${getFont()}`, pal);
+    if (m.P >= xr[0] && m.P <= xr[1]) { ctx.fillStyle = pal.ray; ctx.beginPath(); ctx.arc(sx(m.P), sy(Math.max(-15, lb(m.L.Q))), fs * 0.42, 0, 2 * PI); ctx.fill(); }
+    label(ctx, `BER = ${m.ber > 0.01 ? fmt(m.ber, 2) : fmtE(Math.max(1e-300, m.ber))}`, W - fs * 0.8, fs * 0.6, 'right', 'top', pal.ray, `700 ${fs * 0.9}px ${monoFont()}`, pal, false);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation mode ----------
+  const DEMO_DURATION = 72;
+  const CAPTIONS = [
+    [0, 8, 'Start with the receiver alone', 'Only thermal and shot noise. At −15 dBm the eye is wide open and Q ≈ 12. The receiver alone needs −18 dBm for BER = 10⁻⁹: that is the 0 dB reference.'],
+    [8, 18, 'Extinction ratio: the 0 is not dark', 'The 0 level rises while the average power stays the same, so the swing between 1 and 0 shrinks. Stage 1: the levels move. Stage 2: r_ex = 0.1 costs 0.9 dB.'],
+    [18, 28, 'Laser RIN: noise that grows with the signal', 'The bands widen, mostly on the 1. Stage 2: about 0.5 dB more, while alone it would cost 0.4 dB: the swing was already smaller, so the same noise hurts more.'],
+    [28, 38, 'Timing jitter: the 1 drops and gets noisier', 'Bτ_j = 0.1. The 1 level falls by 2.5% of the swing and gets extra noise. Another bar joins the stack.'],
+    [38, 48, 'A reflection: more intensity noise', 'An echo at −25 dB beats with the signal like RIN, r_I = √2·|r_eff|. The noise bands widen again.'],
+    [48, 58, 'A slow receiver: intersymbol interference', 'At f₃dB = 0.5B each bit leaks into its neighbours. The swing at the centre shrinks, the levels split by pattern and the crossings smear.'],
+    [58, 72, 'Together: the error floor', 'Raise the laser RIN. Alone it would still be fine, but on top of the others Q can no longer reach 6 at any power. The order changes the bars, never the total.'],
+  ];
+  function demoState(t) {
+    const v = Object.fromEntries(IMPS.map(d => [d.k, d.def])), order = [];
+    const st = { P: -15, v, order, half: 0.4 };
+    if (t >= 8) { order.push('er'); v.er = 0.1 * ease((t - 9) / 4); }
+    if (t >= 18) { order.push('rin'); v.rin = 0.05 * ease((t - 19) / 4); }
+    if (t >= 28) { order.push('jit'); v.jit = 0.1 * ease((t - 29) / 4); }
+    if (t >= 38) { order.push('ref'); v.ref = -40 + 15 * ease((t - 39) / 4); }
+    if (t >= 48) { order.push('isi'); v.isi = 1.0 - 0.5 * ease((t - 49) / 4); }
+    if (t >= 58) v.rin = 0.05 + 0.055 * ease((t - 59) / 6);
+    return st;
+  }
+  let dLast = -1;
+  function demoAdvance(t) {
+    if (t < dLast - 1e-6 || dLast < 0) { eye.clear(); sim.k = 0; sim.acc = 0; dLast = 0; }
+    while (dLast < t - 1e-9) { const dt = Math.min(1 / 30, t - dLast), st = demoState(dLast + dt); step(model(st), dt, st.half); dLast += dt; }
+  }
+  function drawDemo(ctx, W, H, t) {
+    const pal = LIGHT;
+    demoAdvance(t);
+    const m = model(demoState(t));
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const sw = Math.round(W * 0.64), sh = Math.round(H * 0.56), pad = W * 0.02;
+    drawScene(ctx, 0, 0, sw, sh, m, { fontSize: W / 72 });
+    const bw = (sw - pad) / 2;
+    drawWF(ctx, 0, sh + pad * 0.3, bw, H - sh - pad * 0.6, m, { fontSize: W / 84 });
+    drawBP(ctx, bw + pad, sh + pad * 0.3, bw, H - sh - pad * 0.6, m, { fontSize: W / 84 });
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, sh); ctx.lineTo(sw, sh); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 1.6, pw = W - px - pad * 1.6;
+    const rows = IMPS.map(d => [d.name, m.order.includes(d.k) ? d.f(m.v[d.k]) : 'off']);
+    rows.push(['Total penalty', m.floor ? 'floor' : `${fmt(m.total, 2)} dB`]);
+    const cap = CAPTIONS.find(cc => t >= cc[0] && t < cc[1]) || CAPTIONS[CAPTIONS.length - 1];
+    demoPanel(ctx, W, H, px, pw, 'Degradation stack', ['Q = (μ₁ − μ₀)/(σ₁ + σ₀)', `received power ${fmt(m.P, 0)} dBm, Q = ${fmt(m.L.Q, 1)}`], rows, m.floor ? ['Error floor: Q never reaches 6', LIGHT.ray] : null, cap, '10 Gb/s PIN receiver, R = 1 A/W, σ_T = 2.57 µA, shot noise included. Penalty for Q = 6 against the receiver alone.', pal);
+  }
+
+  // ---------- app wiring ----------
+  const sc = $('sc'), wf = $('wf'), bp = $('bp');
+  const state = { P: -15, v: Object.fromEntries(IMPS.map(d => [d.k, d.def])), order: [] };
+  let cur, last = performance.now();
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('imps').innerHTML = IMPS.map(d => `<div class="imp off" id="imp_${d.k}"><label class="chk"><input type="checkbox" id="on_${d.k}"><i style="background:${d.col}"></i>${d.name}<span class="ord" id="ord_${d.k}"></span></label><div class="ctl"><label for="v_${d.k}">${d.sym} <output id="o_${d.k}"></output></label><input id="v_${d.k}" type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${d.def}"></div><span class="hint">${d.hint}</span></div>`).join('');
+  $('legend').innerHTML = `<span><i style="background:var(--accent)"></i>"1" level ± 3σ₁</span><span><i style="background:var(--ok)"></i>"0" level ± 3σ₀</span><span><i style="background:var(--muted)"></i>dashed: before this impairment</span>`;
+  function burst() { setScope(cur); for (let i = 0; i < 1200; i++) { const b = trace(cur.L, ++sim.k, buf); eye.add(buf, b, false); } }
+  function syncUI() {
+    const m = cur = model(state);
+    $('pr').value = state.P; $('prOut').textContent = `${fmt(state.P, 1)} dBm`;
+    for (const d of IMPS) {
+      const on = state.order.includes(d.k);
+      $('on_' + d.k).checked = on; $('imp_' + d.k).classList.toggle('off', !on); $('v_' + d.k).value = state.v[d.k];
+      $('o_' + d.k).textContent = d.f(state.v[d.k]); $('ord_' + d.k).textContent = on ? `#${state.order.indexOf(d.k) + 1}` : '';
+    }
+    $('bNext').disabled = state.order.length === IMPS.length;
+    const s = $('status');
+    if (m.floor) { s.className = 'status hot'; s.innerHTML = `Error floor<small>No received power reaches Q = 6 with these impairments together.</small>`; }
+    else if (!m.act.length) { s.className = 'status ok'; s.innerHTML = `Receiver alone<small>Sensitivity ${fmt(S0, 1)} dBm for BER 10⁻⁹. This is the 0 dB reference.</small>`; }
+    else { s.className = m.total > 3 ? 'status hot' : 'status ok'; s.innerHTML = `Total penalty ${fmt(m.total, 2)} dB<small>Sensitivity ${fmt(S0 + m.total, 1)} dBm: ${fmt(m.total / 0.2, 0)} km less fiber at 0.2 dB/km.</small>`; }
+    setTiles([['Received power', `${fmt(state.P, 1)} dBm`], ['Q now', fmt(m.L.Q, 1), 'ok'], ['BER now', m.ber > 0.01 ? fmt(m.ber, 2) : fmtE(Math.max(1e-300, m.ber)), 'warm'], ['Total penalty', m.floor ? 'floor' : `${fmt(m.total, 2)} dB`, 'ray']]);
+  }
+  function draw() {
+    let { w, h, dpr } = sizeCanvas(sc), ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawScene(ctx, 0, 0, w, h, cur);
+    ({ w, h, dpr } = sizeCanvas(wf)); ctx = wf.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawWF(ctx, 0, 0, w, h, cur);
+    ({ w, h, dpr } = sizeCanvas(bp)); ctx = bp.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawBP(ctx, 0, 0, w, h, cur);
+  }
+  let simDemoT = 0;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (DEMO) { const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); simDemoT = (simDemoT + dt) % DEMO_DURATION; drawDemo(ctx, w, h, simDemoT); }
+    else { if (!reduced) step(cur, dt); draw(); }
+    requestAnimationFrame(frame);
+  }
+  let pending = false, needClear = false;
+  const later = clear => { needClear = needClear || clear; if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); if (needClear) { eye.clear(); needClear = false; } burst(); draw(); }); } };
+  $('pr').addEventListener('input', e => { state.P = +e.target.value; later(true); });
+  for (const d of IMPS) {
+    $('on_' + d.k).addEventListener('change', e => { state.order = state.order.filter(k => k !== d.k); if (e.target.checked) state.order.push(d.k); later(true); });
+    $('v_' + d.k).addEventListener('input', e => { state.v[d.k] = +e.target.value; if (!state.order.includes(d.k)) state.order.push(d.k); later(true); });
+  }
+  $('bNext').addEventListener('click', () => { const d = IMPS.find(x => !state.order.includes(x.k)); if (d) { state.order.push(d.k); later(true); } });
+  $('bNone').addEventListener('click', () => { state.order = []; later(true); });
+
+  window.stackDemo = { duration: DEMO_DURATION, draw(t) { const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, t); }, model, levels, sens, demoState, state, S0 };
+
+  cur = model(state); syncUI(); burst();
+  if (!window.__noLoop) requestAnimationFrame(frame);
+  else if (!DEMO) draw();
+})();
+</script>
+
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
