@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where to Put the Amplifier: Before or After the Fiber</title>
+<meta name="claude:search" content="An interactive optical-communication lab comparing an amplifier placed before a fiber span (booster) with one placed after it (pre-amplifier). Level diagrams show signal and amplifier-noise power in dBm along the link, with the OSNR gap at the receiver, receiver noise distributions with Q and BER, and a draggable amplifier position. Course teaching tool for optical amplifiers and ASE noise.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: two level diagrams (booster / pre-amplifier) or one with a movable amplifier on top, receiver panels below, instrument column on the right */
+:root {
+  --bg: #f3f6f8;
+  --panel: #ffffff;
+  --ink: #13202a;
+  --muted: #566775;
+  --line: #d3dce3;
+  --accent: #0b6bc0;  /* electrons, current */
+  --ray: #d8402a;     /* photons, light out */
+  --ok: #1d8a3a;
+  --warm: #c27a00;    /* temperature, spontaneous */
+  --core: #d6e8f6;
+  --clad: #edf3f7;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+    --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d;
+  --accent: #5aa8ec; --ray: #ff6b52; --ok: #4cc36a; --warm: #f0b03c; --core: #183249; --clad: #1a252e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-block: 20px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+header h1 { font-size: 2.1rem; margin: 0; color: var(--accent); text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 85ch; font-size: 1.05rem; }
+.law { font-family: var(--font-mono); font-size: 0.95em; color: var(--ink); white-space: nowrap; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .law { white-space: normal; } }
+.main, .side { display: grid; gap: 14px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+.scene { padding: 0; overflow: hidden; }
+.scene-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 0.95rem; margin-left: auto; }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+.ctl { display: grid; gap: 4px; }
+.ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 1.05rem; gap: 8px; }
+.ctl output { font-family: var(--font-mono); font-size: 1.12rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 4px 0; height: 22px; }
+.hint { font-size: 0.9rem; color: var(--muted); }
+button { font: inherit; font-size: 0.98rem; font-weight: 700; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 7px 0 0 7px; }
+.seg button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
+.section-title { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
+.status { font-weight: 700; font-size: 1.15rem; padding: 10px 12px; border-radius: 7px; margin-bottom: 10px; border: 1px solid currentColor; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--muted); }
+.status.hot { color: var(--ray); }
+.status small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+.readouts { display: grid; grid-template-columns: auto auto; gap: 6px 12px; font-size: 1.02rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.readouts .sep { grid-column: 1 / -1; border-top: 1px solid var(--line); margin: 4px 0; }
+.note { font-size: 0.95rem; color: var(--muted); }
+/* Presentation mode (#demo): canvas only */
+body.demo { background: #ffffff; }
+body.demo .wrap > *:not(.grid), body.demo .side, body.demo .scene-bar, body.demo .pair { display: none !important; }
+body.demo .wrap { max-width: none; padding: 0; }
+body.demo .grid { display: block; }
+body.demo .card.scene { border: 0; border-radius: 0; }
+canvas.big { display: block; width: 100%; aspect-ratio: 16 / 8; max-width: 100%; }
+canvas.small { display: block; width: 100%; aspect-ratio: 3 / 2; max-width: 100%; }
+@media (max-width: 600px) { canvas.big { aspect-ratio: 4 / 3; } }
+body.demo canvas.big { aspect-ratio: 16 / 9; }
+/* Key values: big numbers that read from the back of the room */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.tile .k { font-size: 0.92rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { font-family: var(--font-mono); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v .u { font-size: 0.6em; font-weight: 400; color: var(--muted); }
+.tile.ray { border-left-color: var(--ray); } .tile.ray .v { color: var(--ray); }
+.tile.ok { border-left-color: var(--ok); } .tile.ok .v { color: var(--ok); }
+.tile.warm { border-left-color: var(--warm); }
+@media (max-width: 600px) { .tile .v { font-size: 1.5rem; } }
+body.demo .tiles { display: none !important; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tabs .seg button { font-size: 1.15rem; padding: 10px 22px; }
+canvas.tall { aspect-ratio: 16 / 10; }
+body.demo canvas.tall { aspect-ratio: 16 / 9; }
+.only-slide { display: grid; gap: 4px; }
+body:not(.slide) .only-slide { display: none; }
+body.slide canvas#sc { cursor: ew-resize; touch-action: none; }
+.tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Where to Put the Amplifier: Before or After the Fiber</h1>
+    <p>An optical amplifier adds the same noise at its output, <span class="law">P_ASE = F_n·hν·Δf·(G − 1)</span>, however strong or weak the signal coming in. So the signal-to-noise ratio it leaves behind is set by the signal power <b>at the amplifier input</b>. Amplify first and the fiber then attenuates the signal and the noise together: the OSNR is kept. Amplify after the fiber and the same noise lands on a signal that is already weaker by the whole span loss.</p>
+  </header>
+
+  <div class="tabs">
+    <div class="seg" role="group" aria-label="View">
+      <button id="tBA" aria-pressed="true">Before vs after</button>
+      <button id="tSL" aria-pressed="false">Slide the amplifier</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="main">
+      <div class="tiles" id="tiles" aria-live="polite"></div>
+      <div class="card scene">
+        <canvas id="sc" class="big tall" aria-label="Signal and amplifier-noise power along the link, in dBm against distance, for an amplifier placed before the fiber and after the fiber"></canvas>
+        <div class="scene-bar">
+          <div class="legend"><span><i style="background:var(--accent)"></i>signal</span><span><i style="background:var(--warm)"></i>amplifier noise (ASE in 0.1 nm)</span><span><i style="background:var(--muted)"></i>no amplifier</span><span><i style="background:var(--ray)"></i>above the launch limit</span><span><i style="background:var(--ink)"></i>dashed: power the receiver needs on its own (Q = 6)</span></div>
+        </div>
+      </div>
+      <div class="pair">
+        <div class="card scene"><canvas id="c1" class="small" aria-label="Receiver: distributions of the 1 and 0 levels for the first case"></canvas></div>
+        <div class="card scene"><canvas id="c2" class="small" aria-label="Receiver: distributions of the 1 and 0 levels for the second case, or OSNR against amplifier position"></canvas></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <p class="section-title">Link</p>
+        <div class="ctl"><label for="ptx">Transmitter power <output id="ptxOut"></output></label><input id="ptx" type="range" min="-25" max="5" step="0.5" value="-14"></div>
+        <div class="ctl" style="margin-top:8px"><label for="len">Fiber length <output id="lenOut"></output></label><input id="len" type="range" min="20" max="200" step="1" value="140"></div>
+        <div class="ctl" style="margin-top:8px"><label for="alp">Fiber loss <output id="alpOut"></output></label><input id="alp" type="range" min="0.15" max="0.4" step="0.01" value="0.2"></div>
+        <p class="section-title" style="margin-top:14px">Amplifier</p>
+        <div class="ctl"><label for="gain">Gain G <output id="gainOut"></output></label><input id="gain" type="range" min="5" max="35" step="0.5" value="24"></div>
+        <div class="ctl" style="margin-top:8px"><label for="nf">Noise figure F_n <output id="nfOut"></output></label><input id="nf" type="range" min="3" max="10" step="0.1" value="5"></div>
+        <div class="ctl" style="margin-top:8px"><label for="lim">Launch-power limit <output id="limOut"></output></label><input id="lim" type="range" min="0" max="20" step="0.5" value="10"><span class="hint">Above this power the fiber turns nonlinear and the amplifier saturates.</span></div>
+        <div class="only-slide" style="margin-top:8px"><label for="zz" style="display:flex;justify-content:space-between;font-weight:700;font-size:1.05rem">Amplifier position z <output id="zzOut" style="font-family:var(--font-mono);color:var(--accent);font-weight:600"></output></label><input id="zz" type="range" min="0" max="1" step="0.001" value="0"><span class="hint">Or drag the amplifier on the picture.</span></div>
+      </div>
+      <div class="card">
+        <p class="section-title">Readouts</p>
+        <div class="status" id="status"></div>
+        <dl class="readouts" id="ro"></dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">ASE is counted in both polarizations, P_ASE = F_n·hν·Δf·(G − 1) (notes eq. 6.69); OSNR is shown in a 0.1 nm (12.5 GHz) optical bandwidth. Receiver: 10 Gb/s NRZ, no power in the 0 bits, responsivity 1 A/W, electrical bandwidth 5 GHz, thermal noise of a 50 Ω load with a 3 dB amplifier at 300 K (1.8 µA rms), shot noise, and signal–ASE beat noise σ² = 2R²P₁S_ASEΔf, which gives Q = √OSNR when ASE dominates (slides 11–12, notes eq. 6.65). An optical filter is assumed before the detector, so ASE–ASE beat noise is left out. The gain does not saturate; the launch limit is only marked. The fiber loss is the same for signal and noise, so a passive loss never changes the OSNR.</p>
+</div>
+
+<script>
+(() => {
+  const PI = Math.PI;
+  const $ = id => document.getElementById(id);
+  const DEMO = location.hash === '#demo';
+  if (DEMO) document.body.classList.add('demo');
+
+  // ---------- physics ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const HNU = 6.62607e-34 * 2.99792458e8 / 1.55e-6, BO = 12.5e9, DFE = 5e9, RESP = 1, QE = 1.602e-19;
+  const SIGT2 = 4 * 1.380649e-23 * 300 * 2 * DFE / 50;          // thermal noise variance, A²
+  const dB = x => 10 * Math.log10(x), lin = d => 10 ** (d / 10), mW = d => 1e-3 * lin(d);
+  const berQ = Q => 0.5 * erfc(Q / Math.SQRT2);
+  // receiver: mean power Prx (W), ASE spectral density at the receiver S (W/Hz, both polarizations)
+  function receiver(Prx, S) {
+    const P1 = 2 * Prx, I1 = RESP * P1;
+    const s2a = 2 * RESP * RESP * P1 * S * DFE, s2s = 2 * QE * I1 * DFE;
+    const s1 = Math.sqrt(s2a + s2s + SIGT2), s0 = Math.sqrt(SIGT2);
+    const Q = I1 / (s1 + s0);
+    return { I1, s1, s0, Q, ber: berQ(Q), osnrE: S > 0 ? Prx / (S * DFE) : Infinity };
+  }
+  // Q = 6 sensitivity of the receiver alone (thermal + shot), for the marker
+  const sensDbm = (() => { let lo = 1e-9, hi = 1e-2; for (let i = 0; i < 80; i++) { const m = Math.sqrt(lo * hi); receiver(m, 0).Q > 6 ? hi = m : lo = m; } return dB(hi / 1e-3); })();
+
+  function caseAt(st, z) {
+    const span = st.alp * st.len, G = lin(st.gain), Fn = lin(st.nf);
+    const pin = st.ptx - st.alp * z, pout = pin + st.gain, prx = st.ptx + st.gain - span;
+    const aseOutW = Fn * HNU * BO * (G - 1), aseOut = dB(aseOutW / 1e-3), aseRx = aseOut - st.alp * (st.len - z);
+    const S = Fn * HNU * (G - 1) * lin(-st.alp * (st.len - z));
+    const rx = receiver(mW(prx), S);
+    return { z, pin, pout, prx, aseOut, aseRx, osnr: prx - aseRx, over: pout > st.lim + 1e-9, ...rx };
+  }
+  function model(st) {
+    const span = st.alp * st.len;
+    const zMin = Math.max(0, Math.min(st.len, (st.ptx + st.gain - st.lim) / st.alp));   // earliest position that respects the launch limit
+    const none = receiver(mW(st.ptx - span), 0);
+    return { ...st, span, zMin, A: caseAt(st, 0), B: caseAt(st, st.len), Z: caseAt(st, st.z * st.len), none: { ...none, prx: st.ptx - span } };
+  }
+
+  // ---------- colors and text ----------
+  const LIGHT = { bg: '#ffffff', ink: '#13202a', muted: '#566775', line: '#c9d3db', accent: '#0b6bc0', ray: '#d8402a', ok: '#1d8a3a', warm: '#c27a00', core: '#d6e8f6', clad: '#edf3f7' };
+  function palette() {
+    if (DEMO) return LIGHT;
+    const cs = getComputedStyle(document.documentElement), p = {};
+    for (const k of Object.keys(LIGHT)) p[k] = (cs.getPropertyValue('--' + k) || LIGHT[k]).trim() || LIGHT[k];
+    p.bg = cs.getPropertyValue('--panel').trim() || LIGHT.bg;
+    return p;
+  }
+  const getFont = () => '"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif';
+  const monoFont = () => '"JetBrains Mono", ui-monospace, Menlo, monospace';
+  const fmt = (v, n = 1) => (Math.abs(v) < 0.5 * 10 ** -n ? 0 : v).toFixed(n);
+  const fmtE = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(2)} × 10${sup(e)}`; };
+  const sup = n => String(n).split('').map(ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch)).join('');
+  function label(ctx, text, x, y, align, base, color, font, pal, pill = true) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+    if (pill) {
+      const m = ctx.measureText(text), w = m.width, h = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) || 14, pd = h * 0.35;
+      const lx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+      const ty = base === 'top' ? y : base === 'bottom' ? y - h : y - h / 2;
+      ctx.globalAlpha = 0.85; ctx.fillStyle = pal.bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd, pd) : ctx.rect(lx - pd, ty - pd, w + 2 * pd, h + 2 * pd); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.restore();
+  }
+  function niceStep(range, n) { const raw = range / n, q = 10 ** Math.floor(Math.log10(raw)), m = raw / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; }
+  function axes(ctx, B, xr, yr, pal, fs, xl, yl, H, opts = {}) {
+    const sx = x => B.x0 + (B.x1 - B.x0) * (x - xr[0]) / (xr[1] - xr[0]), sy = y => B.y1 - (B.y1 - B.y0) * (y - yr[0]) / (yr[1] - yr[0]);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.9}px ${monoFont()}`;
+    const xs = opts.xStep || niceStep(xr[1] - xr[0], 6), ys = opts.yStep || niceStep(yr[1] - yr[0], 4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = Math.ceil(xr[0] / xs - 1e-9) * xs; x <= xr[1] + 1e-9; x += xs) { ctx.beginPath(); ctx.moveTo(sx(x), B.y0); ctx.lineTo(sx(x), B.y1); ctx.stroke(); ctx.fillText((opts.xf || (v => String(+v.toFixed(6))))(x), sx(x), B.y1 + fs * 0.3); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yr[0] / ys - 1e-9) * ys; y <= yr[1] + 1e-9; y += ys) { ctx.beginPath(); ctx.moveTo(B.x0, sy(y)); ctx.lineTo(B.x1, sy(y)); ctx.stroke(); ctx.fillText((opts.yf || (v => String(+v.toFixed(6))))(y), B.x0 - fs * 0.3, sy(y)); }
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(xl, (B.x0 + B.x1) / 2, H - fs * 0.15);
+    ctx.save(); ctx.translate(fs * 0.8, (B.y0 + B.y1) / 2); ctx.rotate(-PI / 2); ctx.textBaseline = 'middle'; ctx.fillText(yl, 0, 0); ctx.restore();
+    return { sx, sy };
+  }
+
+  const setTiles = arr => { const el = document.getElementById('tiles'); if (el) el.innerHTML = arr.map(([k, v, cls]) => `<div class="tile${cls ? ' ' + cls : ''}"><div class="k">${k}</div><div class="v">${String(v).replace(/^(\S+) (.+)$/, '$1<span class="u"> $2</span>')}</div></div>`).join(''); };
+
+  const fmtP = p => p >= 0.01 ? fmt(p, 3) : p < 1e-300 ? '0' : p < 1e-40 ? '< 10⁻⁴⁰' : fmtE(p);
+  const fmtD = v => `${v > 0.05 ? '+' : ''}${fmt(v, 1)} dBm`;
+  const okCol = (pal, b) => b < 1e-9 ? pal.ok : pal.ray;
+  function yRange(m) {
+    const lo = Math.min(m.B.aseRx, m.A.aseRx, m.none.prx, m.ptx - m.span) - 4;
+    const hi = Math.max(m.lim, m.A.pout, m.Z.pout, m.ptx) + 5;
+    return [Math.floor(lo / 5) * 5, Math.ceil(hi / 5) * 5];
+  }
+
+  // ---------- level diagram ----------
+  const boxes = {};
+  function drawLevel(ctx, X, Y, W, H, m, c, o = {}) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(20, W / 52));
+    const r = o.reveal ?? 1, yr = o.yr || yRange(m), L = m.len;
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    const B = { x0: fs * 4.4, x1: W - fs * 11.5, y0: fs * 5.0, y1: H - fs * 2.5 };
+    const { sx, sy } = axes(ctx, B, [0, L], yr, pal, fs, 'distance (km)', 'power (dBm)', H, { yStep: yr[1] - yr[0] > 60 ? 10 : 5 });
+    if (o.box) boxes[o.box] = { x0: B.x0, x1: B.x1, X, Y, L };
+    // title
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 1.08}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(o.title || '', fs * 0.6, fs * 0.45);
+    // link strip: Tx, fiber, amplifier, Rx
+    const ys = fs * 3.25, xa = sx(c.z);
+    ctx.strokeStyle = pal.muted; ctx.lineWidth = fs * 0.32; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(B.x0, ys); ctx.lineTo(B.x1, ys); ctx.stroke(); ctx.lineCap = 'butt';
+    const boxAt = (x, t, col) => { const w = fs * 2.3, h = fs * 1.5; ctx.fillStyle = pal.bg; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - w / 2, ys - h / 2, w, h, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.font = `700 ${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, ys + 1); };
+    boxAt(B.x0, 'Tx', pal.ink); boxAt(B.x1, 'Rx', pal.ink);
+    const tw = fs * 1.45, ac = c.over ? pal.ray : pal.warm;
+    const axc = Math.min(B.x1 - fs * 2.6, Math.max(B.x0 + fs * 2.6, xa));
+    ctx.fillStyle = ac; ctx.beginPath(); ctx.moveTo(axc - tw * 0.7, ys - tw * 0.75); ctx.lineTo(axc + tw * 0.75, ys); ctx.lineTo(axc - tw * 0.7, ys + tw * 0.75); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${fs * 0.72}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('G', axc - tw * 0.15, ys + 1);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(`${fmt(L, 0)} km fiber, ${fmt(m.span, 1)} dB loss`, (B.x0 + B.x1) / 2 + (c.z < L / 2 ? fs * 3 : -fs * 3), ys + fs * 0.65);
+    // plot area
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    // launch-limit zone
+    if (m.lim < yr[1]) {
+      ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.1; ctx.fillRect(B.x0, B.y0, B.x1 - B.x0, sy(m.lim) - B.y0); ctx.globalAlpha = 1;
+      ctx.strokeStyle = pal.ray; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(B.x0, sy(m.lim)); ctx.lineTo(B.x1, sy(m.lim)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // no-amplifier ghost
+    ctx.strokeStyle = pal.muted; ctx.lineWidth = 2; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.moveTo(sx(0), sy(m.ptx)); ctx.lineTo(sx(L), sy(m.ptx - m.span)); ctx.stroke(); ctx.setLineDash([]);
+    // thermal-noise limit of the receiver
+    ctx.strokeStyle = pal.ink; ctx.lineWidth = 2; ctx.setLineDash([8, 5]); ctx.beginPath(); ctx.moveTo(sx(L * 0.9), sy(sensDbm)); ctx.lineTo(B.x1, sy(sensDbm)); ctx.stroke(); ctx.setLineDash([]);
+    // signal
+    const xe = r * L, past = r > 0 && xe >= c.z - 1e-9;
+    ctx.strokeStyle = pal.accent; ctx.lineWidth = fs * 0.24; ctx.lineJoin = 'round'; ctx.beginPath();
+    ctx.moveTo(sx(0), sy(m.ptx));
+    if (!past) ctx.lineTo(sx(xe), sy(m.ptx - m.alp * xe));
+    else { ctx.lineTo(sx(c.z), sy(c.pin)); ctx.lineTo(sx(c.z), sy(c.pout)); ctx.lineTo(sx(xe), sy(c.pout - m.alp * (xe - c.z))); }
+    ctx.stroke();
+    // ASE
+    if (past) {
+      ctx.strokeStyle = pal.warm; ctx.lineWidth = fs * 0.24; ctx.beginPath(); ctx.moveTo(sx(c.z), sy(yr[0] - 5)); ctx.lineTo(sx(c.z), sy(c.aseOut)); ctx.lineTo(sx(xe), sy(c.aseOut - m.alp * (xe - c.z))); ctx.stroke();
+    }
+    ctx.restore();
+    // labels on the plot
+    const lf = `700 ${fs * 0.86}px ${getFont()}`, lfm = `600 ${fs * 0.86}px ${monoFont()}`;
+    if (m.lim < yr[1]) label(ctx, `launch limit ${fmtD(m.lim)}`, B.x1 - fs * 0.4, sy(m.lim) - fs * 0.3, 'right', 'bottom', pal.ray, lf, pal);
+    label(ctx, 'no amplifier', sx(L * 0.2), sy(m.ptx - m.span * 0.2) + fs * 0.5, 'center', 'top', pal.muted, `${fs * 0.8}px ${getFont()}`, pal);
+    if (c.z < 0.7 * L) label(ctx, 'Rx alone needs', sx(L * 0.9) - fs * 0.3, sy(sensDbm), 'right', 'middle', pal.ink, `${fs * 0.75}px ${getFont()}`, pal);
+    if (past) {
+      const xL = c.z < L * 0.5 ? sx(c.z) + fs * 0.7 : sx(c.z) - fs * 0.7, al = c.z < L * 0.5 ? 'left' : 'right';
+      const mid = c.z > 0.12 * L, xI = mid ? (al === 'left' ? sx(c.z) - fs * 0.7 : sx(c.z) + fs * 0.7) : xL, aI = mid ? (al === 'left' ? 'right' : 'left') : al;
+      label(ctx, `into amplifier ${fmtD(c.pin)}`, xI, sy(c.pin) + (mid ? -fs * 0.5 : fs * 0.4), aI, mid ? 'bottom' : 'top', pal.accent, lf, pal);
+      if (c.z > 0.02 * L || true) { ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(sx(c.z), sy(c.pin), fs * 0.34, 0, 2 * PI); ctx.fill(); }
+      label(ctx, `out ${fmtD(c.pout)}`, xL, sy(c.pout) - fs * 0.35, al, 'bottom', c.over ? pal.ray : pal.accent, lf, pal);
+      label(ctx, `ASE added ${fmtD(c.aseOut)}`, xL, sy(c.aseOut) + fs * 0.4, al, 'top', pal.warm, lf, pal);
+    }
+    // OSNR arrow at the receiver
+    if (r >= 0.999 && !o.noArrow) {
+      const xa2 = B.x1 + fs * 1.3, ya = sy(c.prx), yb = sy(c.aseRx), col = okCol(pal, c.ber);
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(xa2, ya); ctx.lineTo(xa2, yb); ctx.stroke();
+      for (const [y, d] of [[ya, 1], [yb, -1]]) { ctx.beginPath(); ctx.moveTo(xa2, y); ctx.lineTo(xa2 - fs * 0.4, y + d * fs * 0.7); ctx.lineTo(xa2 + fs * 0.4, y + d * fs * 0.7); ctx.closePath(); ctx.fill(); }
+      ctx.setLineDash([3, 4]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(B.x1, ya); ctx.lineTo(xa2, ya); ctx.moveTo(B.x1, yb); ctx.lineTo(xa2, yb); ctx.stroke(); ctx.setLineDash([]);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      if (yb - ya > fs * 4.4) {
+        ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.fillText('OSNR', xa2 + fs * 0.7, (ya + yb) / 2 - fs * 1.05);
+        ctx.font = `600 ${fs * 1.45}px ${monoFont()}`; ctx.fillText(`${fmt(c.osnr, 1)} dB`, xa2 + fs * 0.7, (ya + yb) / 2 + fs * 0.35);
+        ctx.fillStyle = pal.accent; ctx.font = lfm; ctx.fillText(`${fmtD(c.prx)}`, xa2 + fs * 0.7, ya);
+        ctx.fillStyle = pal.warm; ctx.fillText(`${fmtD(c.aseRx)}`, xa2 + fs * 0.7, yb);
+      } else {
+        ctx.font = `700 ${fs * 0.95}px ${getFont()}`; ctx.textBaseline = 'bottom'; ctx.fillText('OSNR', xa2 - fs * 0.6, ya - fs * 0.9);
+        ctx.font = `600 ${fs * 1.45}px ${monoFont()}`; ctx.textBaseline = 'top'; ctx.fillText(`${fmt(c.osnr, 1)} dB`, xa2 - fs * 0.6, yb + fs * 0.9);
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---------- receiver panel: 1 and 0 distributions ----------
+  function drawRx(ctx, X, Y, W, H, c, title, scale, o = {}) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(19, W / 28));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, fs * 0.7, fs * 0.55);
+    const B = { x0: fs * 1.2, x1: W - fs * 1.2, y0: fs * 4.6, y1: H - fs * 2.6 };
+    const lo = scale[0], hi = scale[1], sx = v => B.x0 + (B.x1 - B.x0) * (v - lo) / (hi - lo);
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(B.x0, B.y1); ctx.lineTo(B.x1, B.y1); ctx.stroke();
+    const step = niceStep(hi - lo, 5);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${monoFont()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ctx.fillText(String(+v.toFixed(3)), sx(v), B.y1 + fs * 0.25);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs * 0.85}px ${getFont()}`; ctx.textBaseline = 'bottom'; ctx.fillText('photocurrent (µA)', (B.x0 + B.x1) / 2, H - fs * 0.2);
+    if (!c) { ctx.restore(); return; }
+    const I1 = c.I1 * 1e6, s1 = c.s1 * 1e6, s0 = c.s0 * 1e6, ID = (s0 * I1) / (s0 + s1);
+    const g = (v, mu, s) => Math.exp(-0.5 * ((v - mu) / s) ** 2);   // each curve scaled to its own peak
+    const sy = p => B.y1 - (B.y1 - B.y0) * p;
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0 - fs, B.x1 - B.x0, B.y1 - B.y0 + fs); ctx.clip();
+    for (const [mu, s, col, side] of [[0, s0, pal.ok, 1], [I1, s1, pal.accent, -1]]) {
+      // error tail beyond the threshold
+      ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.5; ctx.beginPath();
+      const a = side > 0 ? ID : lo, b = side > 0 ? hi : ID; ctx.moveTo(sx(a), B.y1);
+      for (let i = 0; i <= 200; i++) { const v = a + (b - a) * i / 200; ctx.lineTo(sx(v), sy(g(v, mu, s))); }
+      ctx.lineTo(sx(b), B.y1); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = col; ctx.globalAlpha = 0.15; ctx.beginPath(); ctx.moveTo(sx(lo), B.y1);
+      for (let i = 0; i <= 400; i++) { const v = lo + (hi - lo) * i / 400; ctx.lineTo(sx(v), sy(g(v, mu, s))); }
+      ctx.lineTo(sx(hi), B.y1); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath();
+      for (let i = 0; i <= 400; i++) { const v = lo + (hi - lo) * i / 400; i ? ctx.lineTo(sx(v), sy(g(v, mu, s))) : ctx.moveTo(sx(v), sy(g(v, mu, s))); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = pal.ray; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx(ID), B.y0 - fs * 0.5); ctx.lineTo(sx(ID), B.y1); ctx.stroke();
+    ctx.restore();
+    const lf = `700 ${fs * 0.85}px ${getFont()}`;
+    label(ctx, '"0"', sx(0), B.y0 - fs * 0.2, 'center', 'bottom', pal.ok, lf, pal);
+    label(ctx, '"1"', Math.min(B.x1 - fs, sx(I1)), B.y0 - fs * 0.2, 'center', 'bottom', pal.accent, lf, pal);
+    const col = okCol(pal, c.ber);
+    ctx.fillStyle = col; ctx.font = `600 ${fs * 1.05}px ${monoFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(`Q = ${fmt(c.Q, 1)}   BER ${fmtP(c.ber).startsWith('<') ? '' : '= '}${fmtP(c.ber)}`, fs * 0.7, fs * 2.05);
+    ctx.restore();
+  }
+  const rxScale = cs => { let hi = 0; for (const c of cs) hi = Math.max(hi, (c.I1 + 4 * c.s1) * 1e6); const lo = -4 * Math.max(...cs.map(c => c.s0)) * 1e6; return [Math.min(lo, -0.08 * hi), hi]; };
+
+  // ---------- OSNR against amplifier position ----------
+  function drawZ(ctx, X, Y, W, H, m, o = {}) {
+    const pal = palette(), fs = o.fontSize || Math.max(13, Math.min(19, W / 28));
+    ctx.save(); ctx.translate(X, Y); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = pal.ink; ctx.font = `700 ${fs}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('OSNR vs amplifier position', fs * 0.7, fs * 0.55);
+    const L = m.len, f = z => caseAt(m, z).osnr;
+    const vals = [f(0), f(L)], top = Math.ceil((Math.max(...vals) + 3) / 5) * 5, bot = Math.floor((Math.min(...vals) - 3) / 5) * 5;
+    const B = { x0: fs * 4.0, x1: W - fs * 1.2, y0: fs * 2.6, y1: H - fs * 3.0 };
+    const { sx, sy } = axes(ctx, B, [0, L], [bot, top], pal, fs, 'amplifier position z (km)', 'OSNR (dB)', H, { yStep: top - bot > 40 ? 10 : 5 });
+    ctx.save(); ctx.beginPath(); ctx.rect(B.x0, B.y0, B.x1 - B.x0, B.y1 - B.y0); ctx.clip();
+    if (m.zMin > 0) { ctx.fillStyle = pal.ray; ctx.globalAlpha = 0.12; ctx.fillRect(sx(0), B.y0, sx(m.zMin) - sx(0), B.y1 - B.y0); ctx.globalAlpha = 1; }
+    // OSNR that gives BER = 1e-9 (search along z)
+    let zq = null; for (let i = 0; i <= 400; i++) { const z = L * i / 400; if (caseAt(m, z).ber > 1e-9) { zq = z; break; } }
+    if (zq !== null) { ctx.strokeStyle = pal.muted; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; const yq = sy(f(zq)); ctx.beginPath(); ctx.moveTo(B.x0, yq); ctx.lineTo(B.x1, yq); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.strokeStyle = pal.accent; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(sx(0), sy(f(0))); ctx.lineTo(sx(L), sy(f(L))); ctx.stroke();
+    ctx.restore();
+    if (zq !== null) label(ctx, 'BER = 10⁻⁹ at this OSNR', B.x0 + fs * 0.3, sy(f(zq)) + fs * 0.3, 'left', 'top', pal.muted, `700 ${fs * 0.8}px ${getFont()}`, pal);
+    if (m.zMin > 0) label(ctx, 'amplifier output above limit', sx(0) + fs * 0.3, B.y1 - fs * 0.3, 'left', 'bottom', pal.ray, `700 ${fs * 0.78}px ${getFont()}`, pal);
+    const c = m.Z; ctx.fillStyle = okCol(pal, c.ber); ctx.beginPath(); ctx.arc(sx(c.z), sy(c.osnr), fs * 0.45, 0, 2 * PI); ctx.fill();
+    label(ctx, `${fmt(c.osnr, 1)} dB`, sx(c.z) + (c.z < L * 0.7 ? fs * 0.8 : -fs * 0.8), sy(c.osnr) - fs * 0.5, c.z < L * 0.7 ? 'left' : 'right', 'bottom', okCol(pal, c.ber), `600 ${fs}px ${monoFont()}`, pal);
+    ctx.fillStyle = pal.muted; ctx.font = `${fs * 0.8}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillText(`slope: −${fmt(m.alp, 2)} dB per km`, W - fs * 0.8, fs * 0.65);
+    ctx.restore();
+  }
+
+    function wrapText(ctx, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = test; }
+    if (line) ctx.fillText(line, x, y); return y + lh;
+  }
+  function sizeCanvas(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    return { w, h, dpr };
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const CREDIT = 'Bar-Ilan University 2026 · Optical Communication 83-466 · Dr. Boris Desiatov';
+  // right-hand text column of the presentation frame
+  function demoPanel(ctx, W, H, px, pw, title, laws, rows, status, cap, foot, pal) {
+    let y = H * 0.06;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 46}px ${getFont()}`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(title, px, y); y += W / 46 * 1.6;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 74}px ${monoFont()}`;
+    laws.forEach((l, i) => { ctx.fillText(l, px, y); y += W / 74 * (i === laws.length - 1 ? 2.0 : 1.5); });
+    for (const [kk, v] of rows) {
+      ctx.fillStyle = pal.muted; ctx.textAlign = 'left'; ctx.font = `${W / 66}px ${getFont()}`; ctx.fillText(kk, px, y);
+      ctx.fillStyle = pal.ink; ctx.font = `600 ${W / 66}px ${monoFont()}`; ctx.textAlign = 'right'; ctx.fillText(v, px + pw, y);
+      y += W / 66 * 1.55;
+    }
+    y += W / 160;
+    if (status) { ctx.fillStyle = status[1]; ctx.textAlign = 'left'; ctx.font = `700 ${W / 60}px ${getFont()}`; ctx.fillText(status[0], px, y); y += W / 60 * 1.9; }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + pw, y); ctx.stroke(); y += W / 75;
+    ctx.fillStyle = pal.accent; ctx.font = `700 ${W / 54}px ${getFont()}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    y = wrapText(ctx, cap[2], px, y, pw, W / 54 * 1.25) + W / 160;
+    ctx.fillStyle = pal.ink; ctx.font = `${W / 68}px ${getFont()}`;
+    wrapText(ctx, cap[3], px, y, pw, W / 68 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.font = `${W / 100}px ${getFont()}`;
+    wrapText(ctx, foot, px, H - H * 0.1, pw, W / 100 * 1.4);
+    ctx.fillStyle = pal.muted; ctx.globalAlpha = 0.8; ctx.font = `${W / 125}px ${getFont()}`; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(CREDIT, W - W * 0.02, H - H * 0.022); ctx.globalAlpha = 1;
+  }
+
+
+  // ---------- presentation mode ----------
+  const DEMO_DURATION = 62;
+  const CAPTIONS = [
+    [0, 9, 'Same transmitter, fiber and amplifier', 'Two links. Top: amplify first, then 140 km of fiber (a booster). Bottom: fiber first, then amplify (a pre-amplifier). Same gain, same noise figure. Only the order differs.'],
+    [9, 18, 'Booster: noise and signal fall together', 'The amplifier sees the full −14 dBm and adds its noise (orange) at the same point. The fiber then attenuates signal and noise by the same 28 dB, so the gap between them, the OSNR, never changes: 39 dB.'],
+    [18, 28, 'Pre-amplifier: the same noise on a weak signal', 'The signal falls alone for 140 km and reaches the amplifier at −42 dBm. The amplifier adds exactly the same noise as before, but now on a signal 28 dB weaker. OSNR: 11 dB. The difference is the span loss.'],
+    [28, 38, 'Same received power, very different BER', 'Both links deliver −18 dBm to the receiver, so the receiver\'s own thermal noise is the same. Only the amplifier noise differs: booster BER below 10⁻¹⁵, pre-amplifier about 10⁻⁵. Without any amplifier, −42 dBm is far below what the receiver needs.'],
+    [38, 50, 'Slide the amplifier along the fiber', 'Every kilometre the amplifier moves downstream costs 0.2 dB of OSNR, dB for dB with the fiber loss in front of it. Loss before an amplifier adds straight onto its noise figure.'],
+    [50, 62, 'The catch: the launch limit', 'With more gain, a booster at 0 km would launch +16 dBm, into the nonlinear zone. So the amplifier goes as early as the launch limit allows. A long link launches high, then amplifies again before the signal gets weak: an amplifier chain.'],
+  ];
+  function demoState(t) {
+    const st = { tab: 'ba', ptx: -14, len: 140, alp: 0.2, gain: 24, nf: 5, lim: 10, z: 0, rA: 1, rB: 1, rx: 1 };
+    if (t < 38) {
+      st.rA = ease((t - 1) / 6); st.rB = t < 18 ? 0 : ease((t - 18.5) / 5); st.rx = t >= 28 ? 1 : 0;
+      return st;
+    }
+    st.tab = 'slide';
+    if (t < 50) { st.z = ease((t - 39.5) / 7.5); return st; }
+    st.gain = 24 + 6 * ease((t - 50.5) / 3); st.z = 1 - ease((t - 51) / 3);
+    if (t > 55) st.z = (30 / 140) * ease((t - 56) / 3);
+    return st;
+  }
+  function drawDemo(ctx, W, H, t) {
+    const pal = LIGHT;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const st = demoState(t), m = model(st);
+    const sw = Math.round(W * 0.64), pad = W * 0.012, fsL = W / 92, fsS = W / 100;
+    if (st.tab === 'ba') {
+      const yr = yRange(m), h1 = Math.round(H * 0.33);
+      drawLevel(ctx, 0, 0, sw, h1, m, m.A, { title: 'Booster: amplify, then fiber', reveal: st.rA, yr, fontSize: fsL });
+      drawLevel(ctx, 0, h1, sw, h1, m, m.B, { title: 'Pre-amplifier: fiber, then amplify', reveal: st.rB, yr, fontSize: fsL });
+      const sc = rxScale([m.A, m.B]), ry = 2 * h1 + pad, rh = H - ry, bw = (sw - pad) / 2;
+      drawRx(ctx, 0, ry, bw, rh, st.rx ? m.A : null, 'Receiver, booster link', sc, { fontSize: fsS });
+      drawRx(ctx, bw + pad, ry, bw, rh, st.rx ? m.B : null, 'Receiver, pre-amplifier link', sc, { fontSize: fsS });
+      ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, h1); ctx.lineTo(sw, h1); ctx.moveTo(0, 2 * h1 + pad / 2); ctx.lineTo(sw, 2 * h1 + pad / 2); ctx.stroke();
+    } else {
+      const h1 = Math.round(H * 0.56);
+      drawLevel(ctx, 0, 0, sw, h1, m, m.Z, { title: `Amplifier at z = ${fmt(m.Z.z, 0)} km`, fontSize: fsL * 1.08 });
+      const ry = h1 + pad, rh = H - ry, bw = (sw - pad) / 2;
+      drawZ(ctx, 0, ry, bw, rh, m, { fontSize: fsS });
+      drawRx(ctx, bw + pad, ry, bw, rh, m.Z, 'Receiver', rxScale([m.Z]), { fontSize: fsS });
+      ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, h1 + pad / 2); ctx.lineTo(sw, h1 + pad / 2); ctx.stroke();
+    }
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sw, 0); ctx.lineTo(sw, H); ctx.stroke();
+    const px = sw + pad * 2.6, pw = W - px - pad * 2.6;
+    const rows = st.tab === 'ba'
+      ? [['Transmitter', fmtD(m.ptx)], ['Span loss', `${fmt(m.span, 0)} dB`], ['Gain / noise figure', `${fmt(m.gain, 0)} dB / ${fmt(m.nf, 0)} dB`], ['OSNR booster', `${fmt(m.A.osnr, 1)} dB`], ['OSNR pre-amplifier', `${fmt(m.B.osnr, 1)} dB`], ['BER booster', fmtP(m.A.ber)], ['BER pre-amplifier', fmtP(m.B.ber)]]
+      : [['Amplifier position', `${fmt(m.Z.z, 0)} km`], ['Gain', `${fmt(m.gain, 1)} dB`], ['Signal into amplifier', fmtD(m.Z.pin)], ['Amplifier output', fmtD(m.Z.pout)], ['OSNR (0.1 nm)', `${fmt(m.Z.osnr, 1)} dB`], ['BER', fmtP(m.Z.ber)]];
+    const cap = CAPTIONS.find(cc => t >= cc[0] && t < cc[1]) || CAPTIONS[CAPTIONS.length - 1];
+    demoPanel(ctx, W, H, px, pw, 'Where to amplify', ['P_ASE = F_n hν Δf (G − 1)', 'OSNR ≈ P_amp,in / (F_n hν Δf)'], rows, null, cap, '0.2 dB/km, F_n = 5 dB, OSNR in 0.1 nm, 10 Gb/s receiver. Black dashed line: power the receiver needs on its own (Q = 6).', pal);
+  }
+
+  // ---------- app wiring ----------
+  const sc = $('sc'), c1 = $('c1'), c2 = $('c2');
+  const state = { tab: 'ba', ptx: -14, len: 140, alp: 0.2, gain: 24, nf: 5, lim: 10, z: 0 };
+  let cur;
+  const ro = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  function syncUI() {
+    const m = cur = model(state);
+    document.body.classList.toggle('slide', state.tab === 'slide');
+    $('tBA').setAttribute('aria-pressed', String(state.tab === 'ba')); $('tSL').setAttribute('aria-pressed', String(state.tab === 'slide'));
+    for (const [id, k] of [['ptx', 'ptx'], ['len', 'len'], ['alp', 'alp'], ['gain', 'gain'], ['nf', 'nf'], ['lim', 'lim'], ['zz', 'z']]) $(id).value = state[k];
+    $('ptxOut').textContent = fmtD(state.ptx); $('lenOut').textContent = `${fmt(state.len, 0)} km`; $('alpOut').textContent = `${fmt(state.alp, 2)} dB/km`;
+    $('gainOut').textContent = `${fmt(state.gain, 1)} dB`; $('nfOut').textContent = `${fmt(state.nf, 1)} dB`; $('limOut').textContent = fmtD(state.lim); $('zzOut').textContent = `${fmt(m.Z.z, 0)} km`;
+    const s = $('status');
+    if (state.tab === 'ba') {
+      $('ro').innerHTML = ro('Span loss', `${fmt(m.span, 1)} dB`) + ro('Received power (both)', fmtD(m.A.prx)) + ro('ASE added by the amplifier', `${fmtD(m.A.aseOut)} in 0.1 nm`) + '<div class="sep"></div>'
+        + ro('Booster: into amplifier', fmtD(m.A.pin)) + ro('Booster: output', fmtD(m.A.pout)) + ro('Booster: OSNR', `${fmt(m.A.osnr, 1)} dB`) + ro('Booster: Q / BER', `${fmt(m.A.Q, 1)} / ${fmtP(m.A.ber)}`) + '<div class="sep"></div>'
+        + ro('Pre-amp: into amplifier', fmtD(m.B.pin)) + ro('Pre-amp: OSNR', `${fmt(m.B.osnr, 1)} dB`) + ro('Pre-amp: Q / BER', `${fmt(m.B.Q, 1)} / ${fmtP(m.B.ber)}`) + '<div class="sep"></div>'
+        + ro('No amplifier: received', fmtD(m.none.prx)) + ro('No amplifier: BER', fmtP(m.none.ber));
+      if (m.A.over) { s.className = 'status hot'; s.innerHTML = `Booster output above the launch limit<small>${fmtD(m.A.pout)} into the fiber: nonlinear effects. Lower the gain or the transmitter power.</small>`; }
+      else { s.className = 'status ok'; s.innerHTML = `Booster wins by ${fmt(m.A.osnr - m.B.osnr, 1)} dB<small>Exactly the span loss: the noise is added where the signal is ${fmt(m.span, 1)} dB stronger.</small>`; }
+      setTiles([['OSNR booster', `${fmt(m.A.osnr, 1)} dB`, 'ok'], ['OSNR pre-amp', `${fmt(m.B.osnr, 1)} dB`, 'ray'], ['Received power', fmtD(m.A.prx)], ['BER booster', fmtP(m.A.ber), m.A.ber < 1e-9 ? 'ok' : 'ray'], ['BER pre-amp', fmtP(m.B.ber), m.B.ber < 1e-9 ? 'ok' : 'ray'], ['Booster output', fmtD(m.A.pout), m.A.over ? 'ray' : 'warm']]);
+    } else {
+      const c = m.Z;
+      $('ro').innerHTML = ro('Signal into amplifier', fmtD(c.pin)) + ro('Amplifier output', fmtD(c.pout)) + ro('Received power', fmtD(c.prx)) + ro('ASE at the receiver', `${fmtD(c.aseRx)} in 0.1 nm`) + '<div class="sep"></div>'
+        + ro('OSNR (0.1 nm)', `${fmt(c.osnr, 1)} dB`) + ro('Effective noise figure', `${fmt(m.nf + m.alp * c.z, 1)} dB`) + ro('Q / BER', `${fmt(c.Q, 1)} / ${fmtP(c.ber)}`) + ro('Earliest position within the limit', `${fmt(m.zMin, 0)} km`);
+      if (c.over) { s.className = 'status hot'; s.innerHTML = `Output above the launch limit<small>Move the amplifier to z ≥ ${fmt(m.zMin, 0)} km, or lower the gain.</small>`; }
+      else if (c.ber < 1e-9) { s.className = 'status ok'; s.innerHTML = `BER below 10⁻⁹<small>Fiber loss in front of the amplifier: ${fmt(m.alp * c.z, 1)} dB, added to its noise figure.</small>`; }
+      else { s.className = 'status hot'; s.innerHTML = `BER above 10⁻⁹<small>Too much fiber in front of the amplifier: ${fmt(m.alp * c.z, 1)} dB of loss before it.</small>`; }
+      setTiles([['Position z', `${fmt(c.z, 0)} km`], ['Into amplifier', fmtD(c.pin)], ['OSNR', `${fmt(c.osnr, 1)} dB`, c.ber < 1e-9 ? 'ok' : 'ray'], ['BER', fmtP(c.ber), c.ber < 1e-9 ? 'ok' : 'ray'], ['Amplifier output', fmtD(c.pout), c.over ? 'ray' : 'warm']]);
+    }
+    draw();
+  }
+  function draw() {
+    const m = cur;
+    let { w, h, dpr } = sizeCanvas(sc), ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (DEMO) return;
+    ctx.fillStyle = palette().bg; ctx.fillRect(0, 0, w, h);
+    if (state.tab === 'ba') {
+      const yr = yRange(m), fs = Math.max(13, Math.min(19, w / 56));
+      drawLevel(ctx, 0, 0, w, h / 2, m, m.A, { title: 'Booster: amplify, then fiber', yr, fontSize: fs });
+      drawLevel(ctx, 0, h / 2, w, h / 2, m, m.B, { title: 'Pre-amplifier: fiber, then amplify', yr, fontSize: fs });
+      ctx.strokeStyle = palette().line; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+      const s = rxScale([m.A, m.B]);
+      ({ w, h, dpr } = sizeCanvas(c1)); ctx = c1.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawRx(ctx, 0, 0, w, h, m.A, 'Receiver, booster link', s);
+      ({ w, h, dpr } = sizeCanvas(c2)); ctx = c2.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawRx(ctx, 0, 0, w, h, m.B, 'Receiver, pre-amplifier link', s);
+    } else {
+      drawLevel(ctx, 0, 0, w, h, m, m.Z, { title: `Amplifier at z = ${fmt(m.Z.z, 0)} km (drag it)`, box: 'slide', fontSize: Math.max(14, Math.min(21, w / 48)) });
+      ({ w, h, dpr } = sizeCanvas(c1)); ctx = c1.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawZ(ctx, 0, 0, w, h, m);
+      ({ w, h, dpr } = sizeCanvas(c2)); ctx = c2.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawRx(ctx, 0, 0, w, h, m.Z, 'Receiver', rxScale([m.Z]));
+    }
+  }
+  let pending = false;
+  const later = () => { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; syncUI(); }); } };
+  for (const id of ['ptx', 'len', 'alp', 'gain', 'nf', 'lim']) $(id).addEventListener('input', e => { state[id] = +e.target.value; later(); });
+  $('zz').addEventListener('input', e => { state.z = +e.target.value; later(); });
+  $('tBA').addEventListener('click', () => { state.tab = 'ba'; later(); });
+  $('tSL').addEventListener('click', () => { state.tab = 'slide'; later(); });
+  let dragging = false;
+  const dragTo = e => { const b = boxes.slide; if (!b) return; const r = sc.getBoundingClientRect(), x = e.clientX - r.left; state.z = Math.max(0, Math.min(1, (x - b.x0) / (b.x1 - b.x0))); later(); };
+  sc.addEventListener('pointerdown', e => { if (state.tab !== 'slide') return; dragging = true; sc.setPointerCapture(e.pointerId); dragTo(e); });
+  sc.addEventListener('pointermove', e => { if (dragging) dragTo(e); });
+  sc.addEventListener('pointerup', () => { dragging = false; });
+  window.addEventListener('resize', () => draw());
+
+  window.placeDemo = { duration: DEMO_DURATION, draw(t) { const { w, h, dpr } = sizeCanvas(sc); const ctx = sc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawDemo(ctx, w, h, t); }, model, state, syncUI };
+
+  syncUI();
+  if (DEMO && !window.__noLoop) { let t0 = performance.now(); const loop = now => { window.placeDemo.draw(((now - t0) / 1000) % DEMO_DURATION); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  if (document.fonts) document.fonts.ready.then(() => { if (!DEMO) draw(); });
+})();
+</script>
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>

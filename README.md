@@ -13,7 +13,7 @@ Each lab is a single HTML page that runs in any browser, on a laptop or a phone,
 | `index.html` | Home page: one square tile per lecture |
 | `lecture-02.html` … `lecture-10.html` | One page per lecture, listing its labs with a short description |
 | `*.html` in the root | The labs themselves. The home page and lecture pages link to these. |
-| `lecture02/` … `lecture10/` | A copy of each lecture's labs, plus a `movies/` folder with the animations for slides |
+| `lecture02/` … `lecture12/` | A copy of each lecture's labs, plus a `movies/` folder with the animations for slides |
 
 The labs in the root and in the lecture folders are identical copies. Both work on their own.
 
@@ -82,6 +82,17 @@ The labs in the root and in the lecture folders are identical copies. Both work 
 | [Receiver Noise: PIN and APD](receiver-noise-lab.html): noise budget of the front end, SNR vs power (thermal vs shot regime), APD excess noise and optimum gain, avalanche cascade Monte Carlo | `receiver-noise.mp4` |
 | [Counting Photons: Shot Noise and the Quantum Limit](photon-counting-lab.html): Poisson photon counts, SNR = N̄, quantum limit BER = ½e^(−N̄₁) vs real receivers | `photon-counting.mp4` |
 | [Sensitivity, Power Penalty and Reach](sensitivity-reach-lab.html): sensitivity vs bit rate, PIN vs APD, extinction-ratio penalty, RIN penalty and error floor, reach in km | `sensitivity-reach.mp4` |
+
+### Lecture 12 · Optical Amplifiers
+| Lab | Movie |
+|---|---|
+| [Where to Put the Amplifier](amp-placement-lab.html): placement in the link: booster vs pre-amplifier, OSNR and BER, slide the amplifier along the fiber | `amp-placement.mp4` |
+| [Designing a Long-Haul Amplifier Chain](amp-chain-lab.html): chain OSNR vs N, minimum number of amplifiers, faulty amplifier, mixed spans (TA exam problems) | `amp-chain.mp4` |
+| [Gain Saturation: SOA vs EDFA](gain-saturation-lab.html): saturation curve, SOA vs EDFA pattern dependence, channel add/drop and the reservoir channel | `gain-saturation.mp4` |
+| [ASE, OSNR and Q](ase-osnr-lab.html): ASE spectrum, OSNR, Q = √OSNR, noisy eye; pre-amplified receiver sensitivity and photons per bit | `ase-osnr.mp4` |
+| [Inside the EDFA](inside-edfa-lab.html): rate equations along the fiber, inversion, optimal length, pump wavelength and direction, NF, ASE spectrum | `inside-edfa.mp4` |
+| [WDM Gain Tilt and the Gain-Flattening Filter](gain-flattening-lab.html): 16-channel WDM through N amplifiers, channel power spread, per-channel OSNR, GFF on/off | `gain-flattening.mp4` |
+| [Regenerator vs Amplifier](regen-vs-amp-lab.html): 3R vs amplified link, eyes along the link, BER vs spans, dispersion, boxes for WDM | `regen-vs-amp.mp4` |
 
 ## About the labs
 

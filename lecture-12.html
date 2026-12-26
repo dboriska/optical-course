@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lecture 12 · Optical Amplifiers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+:root {
+  --bg: #f3f6f8; --panel: #ffffff; --ink: #13202a; --muted: #566775; --line: #d3dce3; --accent: #0b6bc0; --ray: #d8402a;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0e1419; --panel: #151d24; --ink: #e4ecf2; --muted: #93a4b2; --line: #26333d; --accent: #5aa8ec; --ray: #ff6b52; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); line-height: 1.5; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 16px 56px; display: grid; gap: 28px; }
+header p { margin: 4px 0 0; color: var(--muted); }
+.course { font-family: var(--font-mono); font-size: 0.85rem; color: var(--muted); letter-spacing: 0.04em; }
+h1 { margin: 6px 0 0; font-size: 2rem; color: var(--accent); text-wrap: balance; }
+h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.labs { display: grid; gap: 12px; }
+a.lab { display: grid; gap: 4px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: inherit; text-decoration: none; }
+a.lab:hover, a.lab:focus-visible { border-color: var(--accent); outline: none; }
+a.lab strong { font-size: 1.15rem; color: var(--accent); }
+a.lab span { color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.92rem; }
+.links a { color: var(--accent); }
+footer { color: var(--muted); font-size: 0.85rem; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+a.tile { aspect-ratio: 1 / 1; display: flex; flex-direction: column; justify-content: space-between; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+a.tile:hover, a.tile:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+a.tile .num { font-family: var(--font-mono); font-size: 3.2rem; line-height: 1; color: var(--accent); font-weight: 400; }
+a.tile .lbl { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+a.tile .name { font-size: 1.05rem; overflow-wrap: anywhere; font-weight: 700; line-height: 1.25; }
+a.tile .count { font-size: 0.85rem; color: var(--muted); }
+.back { font-size: 0.95rem; color: var(--accent); text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.pager { display: flex; justify-content: space-between; gap: 12px; font-size: 0.95rem; }
+.pager a { color: var(--accent); text-decoration: none; }
+main > * { min-width: 0; }
+@media (max-width: 420px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } a.tile { padding: 14px; } a.tile .num { font-size: 2.6rem; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="back" href="index.html">← All lectures</a>
+    <div class="course" style="margin-top:14px">83-466 · Lecture 12</div>
+    <h1>Optical Amplifiers</h1>
+  </header>
+  <section class="lecture">
+    <div class="labs">
+      <a class="lab" href="amp-placement-lab.html">
+        <strong>Where to Put the Amplifier</strong>
+        <span>Booster or pre-amplifier? The amplifier adds the same noise wherever it sits, so the OSNR is set by the power that reaches it: amplify before the fiber, up to the launch-power limit.</span>
+      </a>
+      <a class="lab" href="amp-chain-lab.html">
+        <strong>Designing a Long-Haul Amplifier Chain</strong>
+        <span>How many amplifiers for a long link? ASE from every amplifier adds up; OSNR against the number of amplifiers, a faulty amplifier, and mixed spans with DCF, following the TA exercises.</span>
+      </a>
+      <a class="lab" href="gain-saturation-lab.html">
+        <strong>Gain Saturation: SOA vs EDFA</strong>
+        <span>Gain against input power and the saturated output, a bit stream through an SOA and an EDFA (pattern dependence or not), and WDM channels dropped with and without a reservoir channel.</span>
+      </a>
+      <a class="lab" href="ase-osnr-lab.html">
+        <strong>ASE, OSNR and Q</strong>
+        <span>The ASE floor at the amplifier output, OSNR, Q and the eye; and the optically pre-amplified receiver: photons per bit against a PIN receiver and the quantum limit.</span>
+      </a>
+      <a class="lab" href="inside-edfa-lab.html">
+        <strong>Inside the EDFA</strong>
+        <span>Pump, signal and ASE along the erbium fiber from the rate equations: inversion, the optimal length, 980 vs 1480 nm pumping, co- vs counter-pumping and the noise figure.</span>
+      </a>
+      <a class="lab" href="gain-flattening-lab.html">
+        <strong>WDM Gain Tilt and the Gain-Flattening Filter</strong>
+        <span>Sixteen channels through a chain of EDFAs: the gain ripple adds up, weak channels fade into the ASE, and a gain-flattening filter keeps every channel alive.</span>
+      </a>
+      <a class="lab" href="regen-vs-amp-lab.html">
+        <strong>Regenerator vs Amplifier</strong>
+        <span>The same long link with 3R regenerators or with optical amplifiers: the eye at each station, BER against the number of spans, dispersion, and the number of boxes for WDM.</span>
+      </a>
+    </div>
+  </section>
+  <nav class="pager"><a href="lecture-10.html">← Lecture 10</a><span></span></nav>
+  <footer>Dr. Boris Desiatov · Faculty of Engineering, Bar-Ilan University</footer>
+</main>
+<script data-goatcounter="https://dbname.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
